@@ -704,6 +704,7 @@ func issuesEnrichCard(o *epb.Object, flags []string, kinds, effects string, plac
 		row("date text", esc(dt))
 	}
 	row("text", esc(o.GetRawText()))
+	row("reading", esc(o.GetReading()))
 	row("dates", esc(issuesDateSpanText(o.GetDates())))
 	row("time", esc(issuesTimeAssocText(o.GetTime())))
 	row("effects", esc(effects))
