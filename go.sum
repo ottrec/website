@@ -42,8 +42,8 @@ github.com/ncruces/go-sqlite3-wasm/v3 v3.2.35303 h1:td8kMW1bWwzc7NnlzPjQV4GbDNLk
 github.com/ncruces/go-sqlite3-wasm/v3 v3.2.35303/go.mod h1:o8gr9w/50fXA5TDskg6bNUjvqmFfw4KaXth4q+yDSjg=
 github.com/ncruces/julianday v1.0.0 h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt7M=
 github.com/ncruces/julianday v1.0.0/go.mod h1:Dusn2KvZrrovOMJuOt0TNXL6tB7U2E8kvza5fFc9G7g=
-github.com/ottrec/data-enrichment v0.0.0-20261209094612-f9cac546cb36 h1:yxt/7JTndgTnbQjGa89kElWqWWwOaCqdOpLh6iMy5N0=
-github.com/ottrec/data-enrichment v0.0.0-20261209094612-f9cac546cb36/go.mod h1:ZcoeZ1nuRGd67NsNHM2TZkNAQQHhFR6iwrwr4SiM5dA=
+github.com/ottrec/data-enrichment v0.0.0-20261209174810-9953cb61cf08 h1:qd/2j+0hy1MT2CkHa83xay2hgM8OubQN3Q1N7V+5TWs=
+github.com/ottrec/data-enrichment v0.0.0-20261209174810-9953cb61cf08/go.mod h1:ZcoeZ1nuRGd67NsNHM2TZkNAQQHhFR6iwrwr4SiM5dA=
 github.com/ottrec/scraper v0.0.0-20260831075444-50bc8a5a388d h1:AuAzXuCkESq2IvfrhOXz06OWMABDP4AIesRoApaHrf0=
 github.com/ottrec/scraper v0.0.0-20260831075444-50bc8a5a388d/go.mod h1:BVem24H+3A3J4ekoTcudMf7vWVABK1ENDmUo3Wk0Gjo=
 github.com/pgaskin/go-gfsubsets v0.0.1 h1:eEELSmWxsmljDZK9gONr7Lq0y9mXcDcVGeHW+I2fWLU=
