@@ -151,6 +151,9 @@ const barsEl = $('special-bars')!
 const tipEl = $('today-tip')!
 const staleEl = $('stale-banner')!
 const noticesEl = $('today-notices')
+// the posted changes section is server-rendered for the initial filters
+const noticesKey = () => stateHref(st, data, (s) => { s.view = 'chrono'; s.sort = '' })
+const noticesFor = noticesKey()
 const catPillsEl = $('cat-pills')
 const trayEl = $('sub-tray')
 const activePillsEl = $('active-pills')
@@ -248,7 +251,7 @@ function render() {
 			? chronoDaysHTML(data.days.map((day, i) => ({day, sessions: byDay[i]!})), o)
 			: chronoHTML(data.days[dayIdx]!, active, o))
 	}
-	if (noticesEl) noticesEl.hidden = dayIdx < 0 || data.days[dayIdx]?.date !== noticesEl.dataset['day']
+	if (noticesEl) noticesEl.hidden = noticesKey() !== noticesFor
 	ottrecStarred.sync()
 	requestAnimationFrame(syncChipScroll)
 	syncStale()
@@ -348,11 +351,12 @@ function renderTabs(byDay: Session[][]) {
 		const on = st.day === i
 		// "Today" only while the first day is the current day
 		const wd = i === 0 && liveDay !== 0 ? dateParts(d.date).shortWd : d.shortWd
-		h += `<a class="day-tab${on ? ' active' : ''}${!on && !byDay[i]!.length ? ' dim' : ''}" role="tab" aria-selected="${on}" href="${esc(href((s) => { s.day = i }))}" data-day="${i}" tabindex="${on ? 0 : -1}"><span class="dt-wd">${esc(wd)}</span><span class="dt-date">${esc(d.shortDate)}</span></a>`
+		h += `<a class="day-tab${on ? ' active' : ''}${!on && !byDay[i]!.length ? ' dim' : ''}" role="tab" id="day-tab-${i}" aria-controls="feed" aria-selected="${on}" href="${esc(href((s) => { s.day = i }))}" data-day="${i}" tabindex="${on ? 0 : -1}"><span class="dt-wd">${esc(wd)}</span><span class="dt-date">${esc(d.shortDate)}</span></a>`
 	})
 	const on = st.day === 'all'
-	h += `<a class="day-tab day-tab-all${on ? ' active' : ''}" role="tab" aria-selected="${on}" href="${esc(href((s) => { s.day = 'all' }))}" data-day="all" tabindex="${on ? 0 : -1}"><span class="dt-wd">All</span><span class="dt-date">7 days</span></a>`
+	h += `<a class="day-tab day-tab-all${on ? ' active' : ''}" role="tab" id="day-tab-all" aria-controls="feed" aria-selected="${on}" href="${esc(href((s) => { s.day = 'all' }))}" data-day="all" tabindex="${on ? 0 : -1}"><span class="dt-wd">All</span><span class="dt-date">7 days</span></a>`
 	tabsEl.innerHTML = h
+	feedEl.setAttribute('aria-labelledby', 'day-tab-' + st.day)
 	if (key) tabsEl.querySelector<HTMLElement>(key)?.focus({preventScroll: true})
 }
 

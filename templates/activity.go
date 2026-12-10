@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ottrec/data-enrichment/enrichidx"
 	"github.com/ottrec/scraper/schema"
@@ -200,9 +201,16 @@ func activityCatQuery(cat ScheduleCategory) string {
 	return "f-cat=" + strings.ReplaceAll(url.QueryEscape(cat.Name), "+", "%20")
 }
 
-// FacilityTodayHref is the /today feed scoped to a facility and the category.
+// FacilityTodayQuery is the /today query for the week's sessions in the
+// category, without the facility.
+func (v *activityView) FacilityTodayQuery() string {
+	return activityCatQuery(v.Params.Cat) + "&f-day=all"
+}
+
+// FacilityTodayHref is the week's /today feed scoped to a facility and the
+// category.
 func (v *activityView) FacilityTodayHref(slug string) string {
-	return "/today?f-fac=" + url.QueryEscape(slug) + "&" + activityCatQuery(v.Params.Cat)
+	return "/today?f-fac=" + url.QueryEscape(slug) + "&" + v.FacilityTodayQuery()
 }
 
 // TodaySub is the subtitle of the /today action card.
@@ -722,12 +730,20 @@ func buildActivityMap(filtered ottrecidx.DataRef, slugger func(string) string) [
 }
 
 // activityIncludeName reduces a normalized activity name to its base for the
-// "Includes" summary, keeping only the part before any dash or the word
+// "Includes" summary, keeping only the part before a spaced dash or the word
 // "court(s)": "public swim - adult" becomes "public swim", "badminton courts"
 // becomes "badminton". This collapses variant suffixes so the list dedupes.
+// A hyphen inside a word ("pick-up hockey") is kept.
 func activityIncludeName(name string) string {
-	if i := strings.IndexFunc(name, func(r rune) bool { return r == '-' || r == '–' || r == '—' }); i >= 0 {
-		name = name[:i]
+	for i, r := range name {
+		if r != '-' && r != '–' && r != '—' {
+			continue
+		}
+		rest := name[i+utf8.RuneLen(r):]
+		if i == 0 || name[i-1] == ' ' || rest == "" || rest[0] == ' ' {
+			name = name[:i]
+			break
+		}
 	}
 	if i := strings.Index(name, "court"); i >= 0 {
 		name = name[:i]

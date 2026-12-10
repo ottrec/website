@@ -163,7 +163,7 @@ templ WebsiteActivityPage(params WebsiteActivityParams) {
 // rows (todayRow). Without JS, every row shows and the indicator pills link
 // to the facility page.
 templ activityTodayCard(v *activityView) {
-	<section class="card cat-today" id="sec-today" aria-labelledby="sec-today-title" data-today-query={ activityCatQuery(v.Params.Cat) } data-venue={ v.VenueOne }>
+	<section class="card cat-today" id="sec-today" aria-labelledby="sec-today-title" data-today-query={ v.FacilityTodayQuery() } data-venue={ v.VenueOne }>
 		<div class="cat-card-head">
 			<h2 id="sec-today-title">
 				Today

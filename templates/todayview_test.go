@@ -170,8 +170,14 @@ func TestTodayIsland(t *testing.T) {
 func TestTodayFlags(t *testing.T) {
 	s := todaySession{EnrichedCancelled: true, Holiday: true, Reservations: true, ResvDefinite: false, Activity: "weight and cardio room"}
 	f := todayFlags(s)
-	if f != todayFCancelled|todayFHoliday|todayFResvMaybe|todayFWeightCardio {
+	if f != todayFCancelled|todayFHoliday|todayFResvMaybe {
 		t.Errorf("flags = %b", f)
+	}
+	if f := todayFlags(todaySession{Reservations: true, Activity: "weight and cardio room"}); f != todayFResvMaybe|todayFWeightCardio {
+		t.Errorf("flags = %b", f)
+	}
+	if todayFlags(todaySession{Changes: true, Activity: "squash courts 1, 2"})&todayFSquash != 0 {
+		t.Error("squash session with schedule changes is collapsible")
 	}
 	if todayFlags(todaySession{Activity: "squash courts 1, 2"})&todayFSquash == 0 {
 		t.Error("squash not detected")

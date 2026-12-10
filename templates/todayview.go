@@ -34,6 +34,10 @@ const (
 	todayFSquash       // collapsed into the squash court bar on "All"
 )
 
+// todayFUncollapsed are the flags keeping a session out of the weight and
+// cardio / squash bars, so its warning stays visible as a row.
+const todayFUncollapsed = todayFCancelled | todayFScopeCancelled | todayFSeeSchedule | todayFHoliday | todayFChanges
+
 var (
 	todayWeightCardioRe = regexp.MustCompile(`(?i)\bweight\b.*\bcardio\b|\bcardio\b.*\bweight\b`)
 	todaySquashRe       = regexp.MustCompile(`(?i)\bsquash\b`)
@@ -64,6 +68,7 @@ func todayFlags(s todaySession) int {
 	set(s.Fixed, todayFFixed)
 	set(s.EnrichedAddedUncertain, todayFAddedUncertain)
 	switch {
+	case f&todayFUncollapsed != 0:
 	case strings.EqualFold(s.GroupTitle, "weight and cardio room") || todayWeightCardioRe.MatchString(s.Activity):
 		f |= todayFWeightCardio
 	case todaySquashRe.MatchString(s.Activity):

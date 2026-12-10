@@ -298,6 +298,11 @@ func (h *websiteSchedulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 	}
 
 	h.render(w, r, func(data ottrecidx.DataRef) (templ.Component, int, error) {
+		// the facility count only describes the unfiltered page
+		desc := "Drop-in schedules across all City of Ottawa recreation facilities."
+		if q == "" {
+			desc = "Drop-in schedules across all " + strconv.Itoa(templates.SchedulesFacilityCount(data)) + " City of Ottawa recreation facilities on one page."
+		}
 		params := templates.WebsiteSchedulesParams{
 			Base:            h.base(r),
 			Data:            data,
@@ -305,7 +310,7 @@ func (h *websiteSchedulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 			Path:            "/schedules",
 			Active:          "all",
 			Title:           "Schedules",
-			Description:     "Drop-in schedules across all " + strconv.Itoa(templates.SchedulesFacilityCount(data)) + " City of Ottawa recreation facilities on one page.",
+			Description:     desc,
 			MetaDescription: "All City of Ottawa drop-in recreation schedules on one page, searchable and updated daily.",
 			Search:          true,
 			Advanced:        advanced,

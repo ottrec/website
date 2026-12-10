@@ -13,7 +13,7 @@ import {F, httpURL} from './todaydata'
 //	openSessionModal({date: 'Wednesday, December 9', time: '6–8am', activity: 'lane swim',
 //		facility: {slug, name, region, sector, address, src}, group: {key, title},
 //		qual: 'Sep 8, 2026 to Dec 20, 2026', flags: s.flags, onHide: () => hide(slug),
-//		next: {href: '/today?f-fac=…&f-cat=Swimming', label: 'Next 7 days at this pool'}})
+//		next: {href: '/today?f-fac=…&f-cat=Swimming&f-day=all', label: 'Next 7 days at this pool'}})
 //
 // flags are the F bits from todaydata.ts (templates/todayview.go todayFlags).
 // The "Full schedule" link opens the facility modal (facilitymodal.ts) for

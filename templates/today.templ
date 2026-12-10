@@ -246,9 +246,9 @@ templ todayFeedCard(v todayView) {
 		<div class="day-tabs-wrap">
 			<nav class="day-tabs" id="day-tabs" role="tablist" aria-label="Days">
 				for _, t := range v.Tabs {
-					<a class={ "day-tab", templ.KV("active", t.Active), templ.KV("dim", t.Dim) } role="tab" aria-selected={ strconv.FormatBool(t.Active) } href={ templ.URL(t.Href) } data-day={ strconv.Itoa(t.Idx) }><span class="dt-wd">{ t.Wd }</span><span class="dt-date">{ t.Date }</span></a>
+					<a class={ "day-tab", templ.KV("active", t.Active), templ.KV("dim", t.Dim) } role="tab" id={ "day-tab-" + strconv.Itoa(t.Idx) } aria-controls="feed" aria-selected={ strconv.FormatBool(t.Active) } href={ templ.URL(t.Href) } data-day={ strconv.Itoa(t.Idx) }><span class="dt-wd">{ t.Wd }</span><span class="dt-date">{ t.Date }</span></a>
 				}
-				<a class="day-tab day-tab-all" role="tab" aria-selected="false" href={ templ.URL(v.allDaysHref()) } data-day="all" hidden><span class="dt-wd">All</span><span class="dt-date">7 days</span></a>
+				<a class="day-tab day-tab-all" role="tab" id="day-tab-all" aria-controls="feed" aria-selected="false" href={ templ.URL(v.allDaysHref()) } data-day="all" hidden><span class="dt-wd">All</span><span class="dt-date">7 days</span></a>
 			</nav>
 		</div>
 		<div class="feed-body">
@@ -284,7 +284,7 @@ templ todayFeedCard(v todayView) {
 					</button>
 				}
 			</form>
-			<div class="feed" id="feed">
+			<div class="feed" id="feed" role="tabpanel" aria-labelledby={ "day-tab-" + strconv.Itoa(v.DayIdx) }>
 				@todayChronoDay(v)
 			</div>
 		</div>
@@ -500,7 +500,7 @@ templ todayErrorsPicker(items []facilityErrorItem) {
 // cancellations and changes, verbatim, collapsed by default.
 templ todayNotices(v todayView) {
 	if len(v.Notices) > 0 {
-		<details class="today-notices" id="today-notices" data-day={ v.Day.DateISO }>
+		<details class="today-notices" id="today-notices">
 			<summary>{ v.noticesLabel() }</summary>
 			<div class="tn-body">
 				<p class="tn-intro">Original cancellations, schedule changes, and notices text for the facilities with cancelled, changed, or added sessions on the selected day.</p>
