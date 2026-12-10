@@ -219,7 +219,14 @@ func TestTodayState(t *testing.T) {
 
 	st := parse("f-day=" + feed.Days[2].DateISO + "&f-cat=Skating&f-xact=public+skate&f-q=+bob+&f-from=09:00&f-when=morning&f-view=loc&f-sort=alpha&f-past=1&f-expand=wc,nope")
 	if st.Day != 2 || cats[st.Cat] != "Skating" || !slices.Equal(st.XAct, []string{"public skate"}) || st.Q != "bob" ||
-		st.From != 540 || st.To != -1 || st.When != "" || st.View != "loc" || st.Sort != "alpha" || !st.Past || !slices.Equal(st.Expand, []string{"wc"}) {
+		st.From != 540 || st.To != -1 || st.View != "loc" || st.Sort != "alpha" || !st.Past || !slices.Equal(st.Expand, []string{"wc"}) {
+		t.Errorf("parsed %+v", st)
+	}
+	// f-when fills in the bounds unless they are given
+	if st := parse("f-when=afternoon"); st.From != 720 || st.To != 1020 {
+		t.Errorf("parsed %+v", st)
+	}
+	if st := parse("f-when=evening"); st.From != 1020 || st.To != -1 {
 		t.Errorf("parsed %+v", st)
 	}
 	if got := parse(strings.TrimPrefix(st.href(feed), "/today?")); !slices.Equal(got.XAct, st.XAct) || got.Day != st.Day || got.Cat != st.Cat || got.From != st.From {

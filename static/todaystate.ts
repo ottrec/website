@@ -17,7 +17,7 @@ import {quickTokens, type QuickToken} from './quickfilter'
 //	f-starred 1: the starred area
 //	f-fac     comma-separated facility slugs to show
 //	f-xfac    comma-separated facility slugs to hide
-//	f-when    morning, afternoon, evening
+//	f-when    morning, afternoon, evening (read only, sets f-from and f-to)
 //	f-from    HH:MM, sessions ending after
 //	f-to      HH:MM, sessions starting before
 //	f-past    1: show sessions that already ended today
@@ -37,7 +37,18 @@ import {quickTokens, type QuickToken} from './quickfilter'
 // are matched. f-xact keeps the category's activity names only, f-fac and
 // f-xfac known facility slugs only.
 
-export type When = '' | 'morning' | 'afternoon' | 'evening'
+/** Time of day presets as from/to bounds in minutes (todayWhenPresets in templates/todayview.go). */
+export const WHEN_PRESETS: Record<string, {from: number | null; to: number | null}> = {
+	morning: {from: null, to: 720},
+	afternoon: {from: 720, to: 1020},
+	evening: {from: 1020, to: null},
+}
+
+/** whenPreset returns the name of the preset matching the state's bounds, or ''. */
+export function whenPreset(st: State): string {
+	for (const [k, p] of Object.entries(WHEN_PRESETS)) if (p.from === st.from && p.to === st.to) return k
+	return ''
+}
 
 export interface State {
 	day: number | 'all'
@@ -49,7 +60,6 @@ export interface State {
 	starred: boolean
 	fac: Set<string>
 	xfac: Set<string>
-	when: When
 	from: number | null
 	to: number | null
 	view: 'chrono' | 'loc'
@@ -94,7 +104,7 @@ export function catActivities(data: TodayData, cat: number): {name: string; tota
 export function defaultState(): State {
 	return {
 		day: 0, cat: -1, xact: new Set(), more: false, q: '', areas: new Set(), starred: false,
-		fac: new Set(), xfac: new Set(), when: '', from: null, to: null,
+		fac: new Set(), xfac: new Set(), from: null, to: null,
 		view: 'chrono', sort: '', past: false, expand: new Set(),
 	}
 }
@@ -165,11 +175,10 @@ export function parseState(params: URLSearchParams, data: TodayData): State {
 	const slugs = new Set(data.facs.map((f) => f.slug))
 	for (const s of splitList(params.get('f-fac'))) if (slugs.has(s)) st.fac.add(s)
 	for (const s of splitList(params.get('f-xfac'))) if (slugs.has(s)) st.xfac.add(s)
-	const when = params.get('f-when')
-	if (when === 'morning' || when === 'afternoon' || when === 'evening') st.when = when
 	st.from = parseClock(params.get('f-from') || '')
 	st.to = parseClock(params.get('f-to') || '')
-	if (st.from !== null || st.to !== null) st.when = ''
+	const when = params.get('f-when') || ''
+	if (Object.prototype.hasOwnProperty.call(WHEN_PRESETS, when) && st.from === null && st.to === null) ({from: st.from, to: st.to} = WHEN_PRESETS[when]!)
 	if (params.get('f-view') === 'loc') st.view = 'loc'
 	const sort = params.get('f-sort')
 	if (sort === 'soonest' || sort === 'alpha') st.sort = sort
@@ -222,7 +231,6 @@ export function stateParams(st: State, data: TodayData): [string, string][] {
 	if (st.starred) add('f-starred', '1')
 	if (st.fac.size) add('f-fac', [...st.fac].join(','))
 	if (st.xfac.size) add('f-xfac', [...st.xfac].join(','))
-	if (st.when) add('f-when', st.when)
 	if (st.from !== null) add('f-from', formatClock(st.from))
 	if (st.to !== null) add('f-to', formatClock(st.to))
 	if (st.past) add('f-past', '1')

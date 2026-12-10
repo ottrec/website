@@ -45,6 +45,14 @@ var (
 	todaySquashQueryRe  = regexp.MustCompile(`squash|court`)
 )
 
+// todayWhenPresets are the f-when time of day presets as f-from and f-to
+// bounds in minutes, -1 for none (WHEN_PRESETS in static/todaystate.ts).
+var todayWhenPresets = map[string][2]int{
+	"morning":   {-1, 720},
+	"afternoon": {720, 1020},
+	"evening":   {1020, -1},
+}
+
 // todayFlags packs a session's indicator flags.
 func todayFlags(s todaySession) int {
 	var f int
@@ -205,7 +213,6 @@ type todayState struct {
 	Starred bool     // the starred area
 	Fac     []string // facilities to show (empty = all)
 	XFac    []string // hidden facilities
-	When    string   // time of day preset: morning, afternoon, evening
 	From    int      // custom start bound (minutes), -1 = none
 	To      int      // custom end bound (minutes), -1 = none
 	View    string   // "loc" for by location, "" for chronological
@@ -352,14 +359,10 @@ func parseTodayState(q url.Values, feed todayFeed, ix todayIndex) todayState {
 			st.XFac = append(st.XFac, s)
 		}
 	}
-	switch v := q.Get("f-when"); v {
-	case "morning", "afternoon", "evening":
-		st.When = v
-	}
 	st.From = todayParseClock(q.Get("f-from"))
 	st.To = todayParseClock(q.Get("f-to"))
-	if st.From >= 0 || st.To >= 0 {
-		st.When = ""
+	if when, ok := todayWhenPresets[q.Get("f-when")]; ok && st.From < 0 && st.To < 0 {
+		st.From, st.To = when[0], when[1]
 	}
 	if q.Get("f-view") == "loc" {
 		st.View = "loc"
@@ -471,9 +474,6 @@ func (st todayState) params(feed todayFeed) [][2]string {
 	}
 	if len(st.XFac) > 0 {
 		add("f-xfac", strings.Join(st.XFac, ","))
-	}
-	if st.When != "" {
-		add("f-when", st.When)
 	}
 	if st.From >= 0 {
 		add("f-from", todayFormatClock(st.From))
@@ -629,28 +629,11 @@ func (m *todayMatcher) ok(s *todaySession, ign todayIgnore) bool {
 		return false
 	}
 	if ign&todayIgnTime == 0 {
-		if m.from >= 0 || m.to >= 0 {
-			if m.from >= 0 && s.End <= m.from {
-				return false
-			}
-			if m.to >= 0 && s.Start >= m.to {
-				return false
-			}
-		} else {
-			switch m.st.When {
-			case "morning":
-				if s.Start >= 720 {
-					return false
-				}
-			case "afternoon":
-				if s.Start < 720 || s.Start >= 1020 {
-					return false
-				}
-			case "evening":
-				if s.Start < 1020 {
-					return false
-				}
-			}
+		if m.from >= 0 && s.End <= m.from {
+			return false
+		}
+		if m.to >= 0 && s.Start >= m.to {
+			return false
 		}
 	}
 	if ign&todayIgnQ == 0 && len(m.tokens) > 0 {

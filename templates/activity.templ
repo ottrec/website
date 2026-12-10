@@ -192,11 +192,18 @@ templ activityTodayCard(v *activityView) {
 					@svgIcon("search")
 					<input class="input" type="search" id="cat-today-q" placeholder={ "Filter " + v.VenueOne + " or activity…" } aria-label="Filter today’s sessions" autocomplete="off"/>
 				</label>
-				<span class="cat-today-times">
-					<label title="Sessions ending after this time"><span>From</span><input class="input" type="time" id="cat-today-from" autocomplete="off"/></label>
-					<label title="Sessions starting before this time"><span>To</span><input class="input" type="time" id="cat-today-to" autocomplete="off"/></label>
-					<button type="button" class="btn btn-subtle" id="cat-today-clear" hidden>Clear</button>
-				</span>
+				<div class="cat-today-time">
+					<span class="cat-today-times">
+						<label title="Sessions ending after this time"><span>From</span><select class="input" id="cat-today-from" autocomplete="off"><option value="">Any</option></select></label>
+						<label title="Sessions starting before this time"><span>To</span><select class="input" id="cat-today-to" autocomplete="off"><option value="">Any</option></select></label>
+						<button type="button" class="btn btn-subtle" id="cat-today-clear" hidden>Clear</button>
+					</span>
+					<span class="cat-today-when" id="cat-today-when" role="group" aria-label="Time of day">
+						<button type="button" class="btn btn-subtle" data-to="720" aria-pressed="false">Morning</button>
+						<button type="button" class="btn btn-subtle" data-from="720" data-to="1020" aria-pressed="false">Afternoon</button>
+						<button type="button" class="btn btn-subtle" data-from="1020" aria-pressed="false">Evening</button>
+					</span>
+				</div>
 			</div>
 			<div class="cat-today-body">
 				<div class="past-bar" id="cat-past-bar" hidden><button type="button" class="panel-btn" id="cat-past-btn"></button></div>

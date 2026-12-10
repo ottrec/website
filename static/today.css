@@ -593,58 +593,23 @@ body.today-page {
 
 /* when popover */
 .when-panel {
-	width: 16rem;
+	width: 17.5rem;
 	min-width: 0;
 	font-size: .75rem;
 }
+.when-hours {
+	display: flex;
+	flex-direction: column;
+	gap: .625rem;
+}
 .when-presets {
 	display: flex;
-	flex-direction: column;
-	gap: .25rem;
-
-	button {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		width: 100%;
-		padding: .375rem .625rem;
-		border: 1px solid transparent;
-		border-radius: var(--r-control);
-		background: none;
-		color: var(--foreground);
-		font-size: .75rem;
-		line-height: 1rem;
-		cursor: pointer;
-
-		&:hover {
-			background: var(--bg-hover);
-		}
-		&.active {
-			border-color: var(--border-active);
-			background: var(--bg-active);
-			color: var(--fg-active);
-			font-weight: 500;
-
-			.when-sub {
-				color: inherit;
-				opacity: .76;
-			}
-		}
-	}
-}
-.when-sub {
-	color: var(--muted-foreground);
-	font-weight: 400;
-}
-.when-custom {
-	display: flex;
-	flex-direction: column;
-	gap: .5rem;
-	margin-top: .75rem;
-	padding-top: .625rem;
-	border-top: 1px solid var(--border);
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .375rem;
 
 	.link-btn {
+		margin-left: auto;
 		padding: 0;
 	}
 }

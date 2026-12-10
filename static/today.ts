@@ -7,9 +7,10 @@ import {
 	mergedMinutes, count, ottawaNow, dateParts, httpURL, type Session, type Facility,
 } from './todaydata'
 import {
-	parseState, stateQuery, stateParams, stateHref, cloneState, parseClock, formatClock, capQuery,
-	queryTokens, catActivities, applyToggle, type State, type When,
+	parseState, stateQuery, stateParams, stateHref, cloneState, formatClock, capQuery,
+	queryTokens, catActivities, applyToggle, whenPreset, WHEN_PRESETS, type State,
 } from './todaystate'
+import {fillTimeSelect, setTimeSelect, timeSelectValue} from './timeselect'
 import {
 	esc, facilityHref, chronoHTML, chronoDaysHTML, trayHTML, emptyHTML, starHTML,
 	starredHeadHTML, stateInputsHTML, type Tray, type Empty,
@@ -113,16 +114,8 @@ function matches(s: Session, ign = 0): boolean {
 	}
 	if (!(ign & (IGN.SPECIAL | IGN.CAT)) && specialMask && s.flags & specialMask) return false
 	if (!(ign & IGN.TIME)) {
-		if (st.from !== null || st.to !== null) {
-			if (st.from !== null && s.end <= st.from) return false
-			if (st.to !== null && s.start >= st.to) return false
-		} else if (st.when === 'morning') {
-			if (s.start >= 720) return false
-		} else if (st.when === 'afternoon') {
-			if (s.start < 720 || s.start >= 1020) return false
-		} else if (st.when === 'evening') {
-			if (s.start < 1020) return false
-		}
+		if (st.from !== null && s.end <= st.from) return false
+		if (st.to !== null && s.start >= st.to) return false
 	}
 	if (!(ign & IGN.Q) && qTokens.length && !quickMatch(searchTarget(s), qTokens)) return false
 	return true
@@ -635,11 +628,10 @@ function renderWhenLabel() {
 	const label = $('when-label')
 	const btn = $('when-btn')
 	if (!label || !btn) return
-	const custom = st.from !== null || st.to !== null
-	label.textContent = custom
-		? st.from !== null && st.to !== null ? `${clock12(st.from)} – ${clock12(st.to)}` : st.from !== null ? `After ${clock12(st.from)}` : `Before ${clock12(st.to!)}`
-		: st.when ? st.when[0]!.toUpperCase() + st.when.slice(1) : 'Any time'
-	btn.classList.toggle('active', custom || !!st.when)
+	label.textContent = st.from !== null && st.to !== null ? `${clock12(st.from)} – ${clock12(st.to)}`
+		: st.from !== null ? `After ${clock12(st.from)}`
+		: st.to !== null ? `Before ${clock12(st.to)}` : 'Any time'
+	btn.classList.toggle('active', st.from !== null || st.to !== null)
 }
 
 function renderActivePills() {
@@ -668,9 +660,6 @@ function advancedQuery(): string {
 	}
 	const range = (a: number, b: number) => `time(${formatClock(a)}-${formatClock(b)})`
 	if (st.from !== null || st.to !== null) parts.push(range(st.from ?? 0, st.to ?? 1439))
-	else if (st.when === 'morning') parts.push(range(0, 720))
-	else if (st.when === 'afternoon') parts.push(range(720, 1020))
-	else if (st.when === 'evening') parts.push(range(1020, 1439))
 	return parts.join(' and ')
 }
 
@@ -765,15 +754,15 @@ function renderWhereLists() {
 }
 
 function renderWhenPanel() {
-	const custom = st.from !== null || st.to !== null
+	const preset = whenPreset(st)
 	for (const b of document.querySelectorAll<HTMLElement>('#when-presets [data-when]')) {
-		const on = !custom && st.when === b.dataset['when']
+		const on = preset === b.dataset['when']
 		b.classList.toggle('active', on)
 		b.setAttribute('aria-pressed', String(on))
 	}
-	$('when-clear')!.hidden = !custom
-	$<HTMLInputElement>('when-from')!.value = st.from !== null ? formatClock(st.from) : ''
-	$<HTMLInputElement>('when-to')!.value = st.to !== null ? formatClock(st.to) : ''
+	$('when-clear')!.hidden = st.from === null && st.to === null
+	setTimeSelect($<HTMLSelectElement>('when-from')!, st.from)
+	setTimeSelect($<HTMLSelectElement>('when-to')!, st.to)
 }
 
 function setupFilters() {
@@ -839,29 +828,33 @@ function setupFilters() {
 		whenAnchor.hidden = false
 		const p = createPopover($('when-btn')!, $('when-panel')!, {onChange: (open) => open && renderWhenPanel()})
 		popovers.push(p)
+		// the time of day chips fill in the hours, or clear them when pressed again
 		$('when-presets')!.addEventListener('click', (ev) => {
 			const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-when]')
 			if (!b) return
-			st.when = b.dataset['when'] as When
-			st.from = st.to = null
+			const preset = b.dataset['when'] !== whenPreset(st) ? WHEN_PRESETS[b.dataset['when']!] : undefined
+			st.from = preset?.from ?? null
+			st.to = preset?.to ?? null
 			render()
-			p.close(true)
+			renderWhenPanel()
 		})
+		const whenFrom = $<HTMLSelectElement>('when-from')!, whenTo = $<HTMLSelectElement>('when-to')!
+		fillTimeSelect(whenFrom)
+		fillTimeSelect(whenTo)
 		const custom = () => {
-			st.from = parseClock($<HTMLInputElement>('when-from')!.value)
-			st.to = parseClock($<HTMLInputElement>('when-to')!.value)
-			if (st.from !== null || st.to !== null) st.when = ''
+			st.from = timeSelectValue(whenFrom)
+			st.to = timeSelectValue(whenTo)
 			render()
 			renderWhenPanel()
 		}
-		$('when-from')!.addEventListener('change', custom)
-		$('when-to')!.addEventListener('change', custom)
+		whenFrom.addEventListener('change', custom)
+		whenTo.addEventListener('change', custom)
 		$('when-clear')!.addEventListener('click', () => {
 			st.from = st.to = null
 			render()
 			renderWhenPanel()
 			// the button hides itself
-			$('when-from')!.focus()
+			whenFrom.focus()
 		})
 	}
 	if (searchEl) {

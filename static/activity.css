@@ -193,7 +193,7 @@ body.activity-page {
 .cat-today-filters {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-start;
 	gap: .4rem;
 	padding: .55rem .75rem;
 	border-bottom: 1px solid var(--border);
@@ -214,6 +214,20 @@ body.activity-page {
 	}
 	.input {
 		background: var(--card);
+	}
+}
+.cat-today-time {
+	display: flex;
+	flex-direction: column;
+	gap: .35rem;
+}
+.cat-today-when {
+	display: flex;
+	gap: .3rem;
+
+	.btn {
+		padding: .12rem .5rem;
+		font-size: .6875rem;
 	}
 }
 .cat-today-times {

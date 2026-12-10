@@ -4,6 +4,7 @@ import {openSessionModal, openFacilityNoticesModal, type ModalFacility} from './
 import {decodeTodayData, searchTarget, ottawaNow, nowLabel, F, type Facility, type Session, type TodayData} from './todaydata'
 import {icon} from './icons'
 import clockIcon from './icons/clock.svg'
+import {fillTimeSelect, setTimeSelect, timeSelectValue} from './timeselect'
 
 // Enhancements for the category landing pages (/schedules/{slug}):
 //  - the today card: text and time filters, ended sessions hidden behind a
@@ -44,8 +45,11 @@ const rowsEl = document.getElementById('cat-today-rows')
 if (data && rowsEl && data.days.length) {
 	const day = data.days[0]!
 	const q = document.getElementById('cat-today-q') as HTMLInputElement
-	const from = document.getElementById('cat-today-from') as HTMLInputElement
-	const to = document.getElementById('cat-today-to') as HTMLInputElement
+	const from = document.getElementById('cat-today-from') as HTMLSelectElement
+	const to = document.getElementById('cat-today-to') as HTMLSelectElement
+	const presets = [...document.querySelectorAll<HTMLElement>('#cat-today-when [data-from], #cat-today-when [data-to]')]
+	fillTimeSelect(from)
+	fillTimeSelect(to)
 	const clear = document.getElementById('cat-today-clear')!
 	const countEl = document.getElementById('cat-today-count')!
 	const pastBar = document.getElementById('cat-past-bar')!
@@ -73,17 +77,19 @@ if (data && rowsEl && data.days.length) {
 	let showPast = false
 	let expanded = false
 
-	const parseTime = (v: string): number | null => {
-		const m = /^(\d{1,2}):(\d{2})$/.exec(v)
-		return m ? Number(m[1]) * 60 + Number(m[2]) : null
+	// a time of day button's bound in minutes (data-from, data-to), or null
+	const presetTime = (b: HTMLElement, k: 'from' | 'to'): number | null => {
+		const v = b.dataset[k]
+		return v ? Number(v) : null
 	}
 
 	const apply = () => {
 		const now = ottawaNow()
 		const live = now.date === day.date
 		const tokens = quickTokens(q.value)
-		const fromMin = parseTime(from.value)
-		const toMin = parseTime(to.value)
+		const fromMin = timeSelectValue(from)
+		const toMin = timeSelectValue(to)
+		for (const b of presets) b.setAttribute('aria-pressed', String(presetTime(b, 'from') === fromMin && presetTime(b, 'to') === toMin))
 		const timed = fromMin !== null || toMin !== null
 		const filtering = tokens.length > 0 || timed
 
@@ -142,11 +148,22 @@ if (data && rowsEl && data.days.length) {
 			: 'Show ' + (visible - SHOWN) + (visible - SHOWN === 1 ? ' more session today' : ' more sessions today')
 	}
 
+	const setTimes = (fromMin: number | null, toMin: number | null) => {
+		setTimeSelect(from, fromMin)
+		setTimeSelect(to, toMin)
+	}
 	for (const el of [q, from, to]) el.addEventListener('input', apply)
 	clear.addEventListener('click', () => {
-		q.value = from.value = to.value = ''
+		q.value = ''
+		setTimes(null, null)
 		apply()
 		q.focus()
+	})
+	// the time of day buttons set both bounds, or clear them when pressed again
+	for (const b of presets) b.addEventListener('click', () => {
+		if (b.getAttribute('aria-pressed') === 'true') setTimes(null, null)
+		else setTimes(presetTime(b, 'from'), presetTime(b, 'to'))
+		apply()
 	})
 	pastBtn.addEventListener('click', () => {
 		showPast = !showPast
@@ -211,7 +228,8 @@ if (data && rowsEl && data.days.length) {
 	// don't keep filter values across reloads or bfcache restores
 	window.addEventListener('pageshow', (ev) => {
 		if (!ev.persisted) return
-		q.value = from.value = to.value = ''
+		q.value = ''
+		setTimes(null, null)
 		apply()
 	})
 }

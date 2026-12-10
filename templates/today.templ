@@ -207,20 +207,16 @@ templ todayWhenPicker() {
 				<span class="popover-title">When</span>
 				<button type="button" class="btn btn-subtle popover-done" data-popover-close>Done</button>
 			</div>
-			<div class="when-presets" id="when-presets">
-				<button type="button" data-when=""><span>Any time</span></button>
-				<button type="button" data-when="morning"><span>Morning</span><span class="when-sub">before 12pm</span></button>
-				<button type="button" data-when="afternoon"><span>Afternoon</span><span class="when-sub">12 to 5pm</span></button>
-				<button type="button" data-when="evening"><span>Evening</span><span class="when-sub">after 5pm</span></button>
-			</div>
-			<div class="when-custom">
-				<div class="wp-head">
-					<span class="wp-label">Custom hours</span>
-					<button type="button" class="link-btn" id="when-clear" hidden>Clear</button>
-				</div>
+			<div class="when-hours">
 				<div class="when-grid">
-					<label><span>From</span><input class="input" type="time" id="when-from"/></label>
-					<label><span>To</span><input class="input" type="time" id="when-to"/></label>
+					<label><span>From</span><select class="input" id="when-from"><option value="">Any</option></select></label>
+					<label><span>To</span><select class="input" id="when-to"><option value="">Any</option></select></label>
+				</div>
+				<div class="when-presets" id="when-presets">
+					<button type="button" class="area-chip" data-when="morning" aria-pressed="false" title="Before 12pm">Morning</button>
+					<button type="button" class="area-chip" data-when="afternoon" aria-pressed="false" title="12 to 5pm">Afternoon</button>
+					<button type="button" class="area-chip" data-when="evening" aria-pressed="false" title="After 5pm">Evening</button>
+					<button type="button" class="link-btn" id="when-clear" hidden>Clear</button>
 				</div>
 			</div>
 		</div>
