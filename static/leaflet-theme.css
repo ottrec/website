@@ -1,34 +1,89 @@
-/* flexoki theme for the embedded Leaflet maps, shared by the map page and the
- * /about/regions map. Loaded after leaflet.css so equal-specificity rules win;
- * page-specific chrome (popups, zoom bar, layers control) stays in map.css and
- * regions.css. */
+/* Leaflet controls, popups, tooltips, and attribution in the site palette,
+ * shared by every embedded map (map page, /about/regions, category pages).
+ * Loaded after leaflet.css so equal-specificity rules win; page-specific
+ * chrome stays in the page stylesheets. */
 
 .leaflet-container {
-	background: var(--fxki-bg-2);
+	background: var(--bg-shelf);
 	font: inherit;
+	font-size: .8125rem;
 
 	/* leaflet.css sets its own link blue */
 	a {
-		color: var(--fxki-bl);
+		color: var(--link);
 	}
 	.leaflet-control-attribution {
-		/* --fxki-bg (paper/black) with alpha; can't use color-mix since postcss
-		 * may drop it for older targets, leaving leaflet's white fallback */
-		background: light-dark(rgba(255, 252, 240, .8), rgba(16, 15, 15, .8));
-		color: var(--fxki-tx-2);
-		font-size: 80%;
+		/* --card with alpha; color-mix isn't available on all targets */
+		background: light-dark(rgba(255, 255, 255, .85), rgba(26, 26, 24, .85));
+		color: var(--muted-foreground);
+		font-size: .6875rem;
 	}
 }
+
+/* zoom and other bar controls */
+.leaflet-bar {
+	border: 1px solid var(--border-card) !important;
+	border-radius: var(--r-control) !important;
+	box-shadow: var(--shadow-card) !important;
+	overflow: hidden;
+
+	a,
+	a:hover {
+		width: 1.75rem;
+		height: 1.75rem;
+		line-height: 1.75rem;
+		border-bottom-color: var(--border);
+		background: var(--card);
+		color: var(--foreground);
+		text-decoration: none;
+	}
+	a:hover {
+		background: var(--bg-hover);
+	}
+	a:first-child,
+	a:last-child {
+		border-radius: 0;
+	}
+	a.leaflet-disabled {
+		background: var(--bg-subtle);
+		color: var(--muted-foreground);
+	}
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: var(--card);
+	color: var(--foreground);
+	box-shadow: var(--shadow-pop);
+}
+.leaflet-popup-content-wrapper {
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+}
+.leaflet-popup-tip {
+	border: 1px solid var(--border-card);
+}
+.leaflet-container a.leaflet-popup-close-button {
+	color: var(--muted-foreground);
+
+	&:hover {
+		color: var(--foreground);
+	}
+}
+
 .leaflet-tooltip {
 	font: inherit;
 	font-size: .75rem;
 	padding: .15rem .5rem;
-	background: var(--fxki-bg);
-	color: var(--fxki-tx);
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .3rem;
-	box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+	background: var(--card);
+	color: var(--foreground);
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-control);
+	box-shadow: var(--shadow-card);
 }
 .leaflet-tooltip-top::before {
-	border-top-color: var(--fxki-ui-2);
+	border-top-color: var(--border-card);
+}
+.leaflet-tooltip-bottom::before {
+	border-bottom-color: var(--border-card);
 }

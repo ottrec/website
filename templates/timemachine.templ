@@ -15,6 +15,7 @@ templ timemachineHead(title string, noindex bool) {
 	<meta charset="utf-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 	@websiteThemeHead()
+	@websiteFontsHead()
 	@websiteIconsHead()
 	if noindex {
 		<meta name="robots" content="noindex, nofollow"/>
@@ -29,18 +30,22 @@ templ timemachineHead(title string, noindex bool) {
 // timemachineNav renders the shared header bar and the public-preview notice
 // shown on every page. active is the slug of the current nav link ("" for none).
 templ timemachineNav(active, subtitle string) {
-	<nav class="site-topnav tm-topnav">
-		<a class="brand" href="/">ottrec time machine <span class="tm-beta">beta</span></a>
-		<a class={ "nav", templ.KV("active", active == "datasets") } href="/datasets">Compare</a>
-		<a class={ "nav", templ.KV("active", active == "trends") } href="/trends">Trends</a>
-		<a class={ "nav", templ.KV("active", active == "facilities") } href="/facilities">Facilities</a>
-		<div class="topnav-end">
-			if subtitle != "" {
-				<span class="tm-nav-sub">{ subtitle }</span>
-			}
-			<button type="button" class="theme-toggle msym" id="theme-toggle" data-theme="auto" title="Toggle color scheme" hidden></button>
+	<header class="site-header">
+		<div class="site-header-inner">
+			<a class="site-brand" href="/">ottrec time machine <span class="tm-beta">beta</span></a>
+			<nav class="site-nav" aria-label="Primary">
+				@websiteNavLink(active, "datasets", "/datasets", "Compare")
+				@websiteNavLink(active, "trends", "/trends", "Trends")
+				@websiteNavLink(active, "facilities", "/facilities", "Facilities")
+			</nav>
+			<div class="site-header-end">
+				if subtitle != "" {
+					<span class="tm-nav-sub">{ subtitle }</span>
+				}
+				@themeToggle()
+			</div>
 		</div>
-	</nav>
+	</header>
 	<div class="tm-notice" role="note">
 		<p style="font-weight: bold">
 			This is a public preview. The time machine is still under development and is highly experimental.
@@ -75,15 +80,18 @@ templ TimemachineIndexPage(params TimemachineIndexParams) {
 					}
 				</header>
 				<nav class="tm-tiles" aria-label="Sections">
-					<a href="/datasets" data-icon="calendar_month">
+					<a href="/datasets">
+						@svgIcon("calendar", "tm-tile-icon")
 						<h2>Compare snapshots</h2>
 						<p>See everything that changed between any two dates, across all facilities, with an overview of when the biggest changes happened.</p>
 					</a>
-					<a href="/trends" data-icon="trending_up">
+					<a href="/trends">
+						@svgIcon("trending-up", "tm-tile-icon")
 						<h2>Trends</h2>
 						<p>High-level, per-activity views: how many weekly hours of swimming, skating, and more the city offers, and how that shifts across the seasons and the city.</p>
 					</a>
-					<a href="/facilities" data-icon="overview">
+					<a href="/facilities">
+						@svgIcon("list", "tm-tile-icon")
 						<h2>Facilities</h2>
 						<p>Pick a facility to see its full timeline of schedule, special-hours, and notification changes.</p>
 					</a>
@@ -113,9 +121,13 @@ templ TimemachineTrendsPage(params TimemachineTrendsParams) {
 						<a
 							class={ "tm-cat-pill", templ.KV("active", c.Active) }
 							href={ templ.URL(tmTrendHref(c.Slug)) }
-							data-icon={ c.Icon }
 							aria-current={ tmAriaCurrent(c.Active) }
-						>{ c.Name }</a>
+						>
+							if c.Icon != "" {
+								@svgIcon(c.Icon)
+							}
+							{ c.Name }
+						</a>
 					}
 				</nav>
 				<div class="tm-trend-caveat" role="note">
@@ -390,7 +402,7 @@ templ timemachineDiffPicker(params TimemachineDiffParams) {
 		}
 		<label>
 			From
-			<select name="from">
+			<select class="input" name="from">
 				for _, ds := range params.Datasets {
 					<option value={ ds.ID } selected?={ ds.ID == params.Old.ID }>{ tmDateShort(ds.Updated) }</option>
 				}
@@ -398,13 +410,13 @@ templ timemachineDiffPicker(params TimemachineDiffParams) {
 		</label>
 		<label>
 			To
-			<select name="to">
+			<select class="input" name="to">
 				for _, ds := range params.Datasets {
 					<option value={ ds.ID } selected?={ ds.ID == params.New.ID }>{ tmDateShort(ds.Updated) }</option>
 				}
 			</select>
 		</label>
-		<button type="submit">Compare</button>
+		<button class="btn" type="submit">Compare</button>
 	</form>
 }
 

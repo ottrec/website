@@ -1,22 +1,23 @@
-/* ottrecql query-language reference, shared by the schedules advanced-search
- * help (.ottrecql-help as a <details>) and the standalone /about/ottrecql page
- * (.ottrecql-help as a plain block, plus the page-only rules at the bottom). */
+/* ottrecql query-language reference, shared by the schedules/today advanced
+ * search help (.ottrecql-help as a <details>) and the standalone
+ * /about/ottrecql page (.ottrecql-help as a plain block, plus the page-only
+ * rules at the bottom). */
 
 .ottrecql-help {
 	margin: .5rem 0 1rem;
 	padding: .65rem .85rem;
 	font-size: .8rem;
 	line-height: 1.55;
-	color: var(--fxki-tx-2);
-	background: var(--fxki-bg-2);
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .4rem;
+	color: var(--muted-foreground);
+	background: var(--bg-shelf);
+	border: 1px solid var(--border);
+	border-radius: var(--r-card);
 	overflow-wrap: break-word;
 
 	summary {
 		width: fit-content;
 		cursor: pointer;
-		color: var(--fxki-bl);
+		color: var(--link);
 		font-weight: 600;
 
 		&:hover {
@@ -28,11 +29,11 @@
 	}
 	h3 {
 		margin: 1.4rem 0 .6rem;
-		font-size: .7rem;
-		font-weight: 700;
-		letter-spacing: .07em;
+		font-size: .6875rem;
+		font-weight: 600;
+		letter-spacing: .06em;
 		text-transform: uppercase;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 	}
 	p {
 		margin: .5rem 0;
@@ -40,7 +41,7 @@
 }
 .ottrecql-tip {
 	margin-top: 1.1rem;
-	color: var(--fxki-tx-3);
+	color: var(--muted-foreground);
 }
 /* link from the schedules help out to the full /about/ottrecql page */
 .ottrecql-more {
@@ -71,25 +72,26 @@
 	display: flex;
 	flex-direction: column;
 	margin: 0;
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .35rem;
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
 	overflow: hidden;
-	background: var(--fxki-bg);
+	background: var(--card);
+	color: var(--foreground);
 }
 /* header: the example's title / the function signature */
 .ottrecql-examples li > span,
 .ottrecql-reference dt {
 	margin: 0;
 	padding: .35rem .6rem;
-	background: var(--fxki-bg-3);
-	border-bottom: 1px solid var(--fxki-ui-2);
-	color: var(--fxki-tx-2);
+	background: var(--bg-shelf);
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
 }
 .ottrecql-reference dt code {
 	background: none;
 	border: none;
 	padding: 0;
-	color: var(--fxki-bl);
+	color: var(--link);
 	font-weight: 600;
 }
 /* body: the query editor / the description */
@@ -99,6 +101,9 @@
 	flex: 1;
 	margin: 0;
 	padding: .5rem .6rem;
+}
+.ottrecql-reference dd {
+	color: var(--muted-foreground);
 }
 /* the editor brings its own padding and shouldn't double the card border */
 .ottrecql-examples li > ottrecql-editor {
@@ -118,26 +123,29 @@
 }
 .ottrecql-help code,
 .ottrecql-lede code {
-	font-family: ui-monospace, monospace;
+	font-family: var(--font-mono);
 	font-size: .92em;
-	background: var(--fxki-bg-2);
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .25em;
+	background: var(--bg-subtle);
+	border: 1px solid var(--border);
+	border-radius: var(--r-control);
 	padding: .05em .3em;
+	color: var(--foreground);
 }
 
 /* ---- standalone /about/ottrecql page ---- */
 
 .ottrecql-page {
 	main {
-		max-width: 56rem;
+		max-width: calc(56rem + 2 * var(--page-pad-x));
 		margin: 0 auto;
-		padding: 1.5rem 1rem 3rem;
+		padding: 1.6rem var(--page-pad-x) 0;
 	}
 	h1 {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.4rem;
-		margin: 0 0 .75rem;
+		margin: 0 0 .5rem;
+		font-size: 1.6rem;
+		font-weight: 700;
+		letter-spacing: -.025em;
+		line-height: 1.2;
 	}
 	/* on the page the reference is always-open documentation, so it sits flush
 	 * rather than reading as a collapsible utility box */
@@ -146,6 +154,7 @@
 		padding: 0;
 		background: none;
 		border: none;
+		font-size: .8125rem;
 
 		h3:first-of-type {
 			margin-top: 0;
@@ -154,53 +163,71 @@
 }
 .ottrecql-lede {
 	margin: 0;
-	font-size: 1rem;
-	line-height: 1.6;
-	color: var(--fxki-tx);
+	font-size: .9375rem;
+	line-height: 1.65;
+	color: var(--muted-foreground);
 
 	code {
 		font-size: .85em;
 	}
 }
 
-/* the query box is the focus of this page, so it's larger and bolder than the
- * small utility version on the schedules page */
+/* the query box is the focus of this page, so it's larger than the small
+ * utility version on the schedules page */
 .ottrecql-search {
 	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: .75rem;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .5rem;
 	margin: 1.5rem 0 2.25rem;
 
 	textarea,
 	ottrecql-editor {
+		flex: 1 0 100%;
 		min-height: 5rem;
-		font-family: ui-monospace, monospace;
-		font-size: 1rem;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .5rem;
-		background: var(--fxki-bg);
+		font-family: var(--font-mono);
+		font-size: .9375rem;
+		border: 1px solid var(--border-pill);
+		border-radius: var(--r-control);
+		background: var(--bg-pill);
 		color: inherit;
+		box-shadow: var(--shadow-card);
 	}
 	textarea {
 		padding: .65em .8em;
 		resize: vertical;
+
+		&:focus {
+			outline: none;
+			border-color: var(--primary);
+			box-shadow: 0 0 0 2px var(--bg-active);
+		}
 	}
 	button {
-		align-self: flex-start;
-		font: inherit;
-		font-size: .9rem;
-		font-weight: 600;
-		padding: .4em 1.1em;
-		border: none;
-		border-radius: .4rem;
-		background: var(--fxki-bg-3);
-		color: var(--fxki-bl);
+		display: inline-flex;
+		align-items: center;
+		padding: .4rem .9rem;
+		border: 1px solid var(--border-pill);
+		border-radius: var(--r-control);
+		background: var(--bg-pill);
+		color: var(--foreground);
+		font-size: .8125rem;
+		font-weight: 500;
 		cursor: pointer;
+		transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 
 		&:hover {
-			background: var(--fxki-bl);
-			color: var(--fxki-paper);
+			background: var(--bg-hover);
+			border-color: var(--border-card);
+		}
+		&:first-of-type {
+			border-color: var(--border-active);
+			background: var(--bg-active);
+			color: var(--fg-active);
+
+			&:hover {
+				border-color: var(--primary);
+			}
 		}
 	}
 }

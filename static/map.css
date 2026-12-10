@@ -1,63 +1,74 @@
-html, body {
+/* facility map (/map): filters sidebar, map, and facility list filling the
+ * viewport below the site header; below 900px the filters become a
+ * full-screen panel and the list a bottom sheet */
+
+html {
 	height: 100%;
 	overflow: hidden;
 }
 
 body.map-page {
+	--page-width: none; /* full-width header */
+	--map-filters-w: 274px;
+	--map-facs-w: 296px;
+	--pin-fill: light-dark(#0B5CAD, #4A96E8);
+	--pin-starred: light-dark(#C26A0B, #F5B041);
+	--pin-hl: light-dark(#D97706, #F59E0B);
+	--pin-stroke: light-dark(#FFFFFF, #121210);
+
 	display: flex;
 	flex-direction: column;
-}
-
-.mobile-only {
-	display: none;
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
 }
 
 /* mobile filter bar */
 
 .map-filterbar {
 	display: none;
+	flex: none;
 	align-items: center;
 	gap: .5rem;
-	padding: .4rem .75rem;
-	border-bottom: 1px solid var(--fxki-ui-2);
-	background: var(--fxki-bg);
+	padding: .5rem .75rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
 	position: relative;
 	z-index: 1250;
 
-	button#btn-filters {
-		font: inherit;
-		font-size: .8rem;
-		padding: .25em .75em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: 1em;
-		background: var(--fxki-bg-2);
-		color: inherit;
-		cursor: pointer;
-		white-space: nowrap;
+	#btn-filters {
+		flex: none;
 	}
 }
 #filter-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: .35rem;
 	align-items: center;
+	gap: .35rem;
+	min-width: 0;
+}
+.fchip {
+	display: inline-flex;
+	align-items: center;
+	gap: .3rem;
+	padding: .22rem .55rem .22rem .62rem;
+	border: 1px solid var(--border-active);
+	border-radius: var(--r-pill);
+	background: var(--bg-active);
+	color: var(--fg-active);
+	font-size: .72rem;
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: nowrap;
+	cursor: pointer;
+	pointer-events: auto;
 
-	.fchip {
-		font: inherit;
-		font-size: .75rem;
-		padding: .15em .7em;
-		border: none;
-		border-radius: 1em;
-		background: var(--fxki-bl);
-		color: var(--fxki-paper);
-		cursor: pointer;
-		white-space: nowrap;
-		pointer-events: auto;
-
-		&::after {
-			content: ' \00d7';
-			opacity: .7;
-		}
+	.icon {
+		font-size: .85em;
+		opacity: .72;
+	}
+	&:hover .icon {
+		opacity: 1;
 	}
 }
 
@@ -67,29 +78,39 @@ body.map-page {
 	flex: 1;
 	display: flex;
 	min-height: 0;
+	position: relative;
 }
 .map-filters {
-	width: 16.5%;
-	min-width: 11rem;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	flex: none;
+	width: var(--map-filters-w);
+	padding: .875rem;
 	overflow-y: auto;
-	border-right: 1px solid var(--fxki-ui-2);
-	padding: .75rem;
-	background: var(--fxki-bg);
+	border-right: 1px solid var(--border);
+	background: var(--bg-shelf);
 	user-select: none;
 }
 .map-facilities {
-	width: 16.5%;
-	min-width: 14rem;
 	display: flex;
 	flex-direction: column;
+	flex: none;
+	width: var(--map-facs-w);
 	min-height: 0;
-	border-left: 1px solid var(--fxki-ui-2);
-	background: var(--fxki-bg);
+	border-left: 1px solid var(--border);
+	background: var(--bg-shelf);
 	user-select: none;
 }
 .map-map {
 	flex: 1;
 	position: relative;
+	min-width: 0;
+	min-height: 0;
+}
+#map {
+	position: absolute;
+	inset: 0;
 }
 /* shown in place of the map when JavaScript is disabled */
 .map-noscript {
@@ -103,148 +124,186 @@ body.map-page {
 
 	p {
 		max-width: 30rem;
-		color: var(--fxki-tx-2);
+		margin: 0;
+		font-size: .875rem;
+		color: var(--muted-foreground);
 	}
-}
-#map {
-	position: absolute;
-	inset: 0;
 }
 /* filter chips overlaid on the map (the chips element is moved here from the
  * filter bar on wide screens) */
 .map-chips {
 	position: absolute;
-	top: .65rem;
-	left: 3.4rem; /* clear the leaflet zoom control */
-	right: .65rem;
+	top: .75rem;
+	left: 3.35rem; /* clear the zoom control */
+	right: .75rem;
 	z-index: 1000;
 	pointer-events: none;
+
+	.fchip {
+		box-shadow: 0 1px 4px rgb(0 0 0 / .14);
+	}
 }
 
 /* filters pane */
 
-.map-filters section {
-	margin-bottom: 1rem;
+.map-filters-head {
+	display: none;
+	align-items: center;
+	justify-content: space-between;
+	padding-bottom: .75rem;
+	border-bottom: 1px solid var(--border);
+
+	h2 {
+		margin: 0;
+		font-size: .875rem;
+		font-weight: 600;
+	}
 }
-.map-filters h2 {
+.map-sec-head {
 	display: flex;
 	align-items: center;
-	gap: .35em;
-	margin: 0 0 .35rem;
+	gap: .5rem;
+	margin-bottom: .45rem;
+}
+.map-sec-title {
+	margin: 0;
+	font-size: .72rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: .02em;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+.map-sec-rule {
+	flex: 1;
+	height: 1px;
+	background: var(--border);
+}
+.map-sec-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: .35rem;
 	font-size: .7rem;
-	font-weight: 700;
-	letter-spacing: .06em;
-	text-transform: uppercase;
-	color: var(--fxki-tx-2);
+	color: var(--muted-foreground);
 
-	.h2-actions {
-		margin-left: auto;
-		display: flex;
-		gap: .25em;
-		font-weight: 400;
-		letter-spacing: normal;
-		text-transform: none;
-
-		button {
-			font: inherit;
-			background: none;
-			border: none;
-			border-radius: .25em;
-			color: var(--fxki-bl);
-			cursor: pointer;
-			padding: .1em .3em;
-
-			&:hover {
-				text-decoration: underline;
-			}
-		}
+	> span {
+		opacity: .5;
 	}
-	.filtered-flag {
-		display: inline-block;
-		margin-left: .35em;
-		font: inherit;
-		font-size: .85em;
-		letter-spacing: normal;
-		text-transform: none;
-		background: var(--fxki-bl);
-		color: var(--fxki-paper);
-		border: none;
-		border-radius: .8em;
-		padding: .05em .6em;
-		vertical-align: text-bottom;
+	button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--link);
 		cursor: pointer;
 
-		&::after {
-			content: ' \00d7';
-			opacity: .7;
-		}
-		&[hidden] {
-			display: none;
+		&:hover {
+			text-decoration: underline;
 		}
 	}
 }
+.filtered-flag {
+	display: inline-flex;
+	align-items: center;
+	gap: .2rem;
+	padding: .08rem .4rem .08rem .48rem;
+	border: 1px solid var(--border-active);
+	border-radius: var(--r-pill);
+	background: var(--bg-active);
+	color: var(--fg-active);
+	font-size: .68rem;
+	font-weight: 500;
+	line-height: 1.4;
+	cursor: pointer;
+
+	.icon {
+		font-size: .9em;
+		opacity: .72;
+	}
+	&:hover .icon {
+		opacity: 1;
+	}
+}
+
+/* weekday pills */
 .day-row {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
-	gap: 2px;
+	gap: 3px;
 
 	button {
-		font: inherit;
-		font-size: .65rem;
-		padding: .4em 0;
-		border: 1px solid var(--fxki-ui);
-		border-radius: .25rem;
-		background: var(--fxki-bg);
-		color: var(--fxki-tx-3);
+		padding: .32rem 0;
+		border: 1px solid var(--border-pill);
+		border-radius: var(--r-pill);
+		background: var(--bg-pill);
+		color: var(--muted-foreground);
+		font-size: .68rem;
+		font-weight: 500;
+		line-height: 1.4;
 		cursor: pointer;
+		transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
 
+		&:hover {
+			background: var(--bg-hover);
+			color: var(--foreground);
+		}
 		&.on {
-			background: light-dark(var(--fxki-blue-50), var(--fxki-blue-950));
-			border-color: light-dark(var(--fxki-blue-150), var(--fxki-blue-900));
-			color: var(--fxki-bl);
+			border-color: var(--border-active);
+			background: var(--bg-active);
+			color: var(--fg-active);
+			font-weight: 600;
 		}
 	}
+}
+
+/* checkbox rows: the toggles at the top and the activities list */
+.check-list {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
 }
 label.check {
 	display: flex;
 	align-items: center;
-	gap: .4em;
-	font-size: .85rem;
-	padding: .1em 0;
+	gap: .45rem;
+	margin: 0 -.35rem;
+	padding: .22rem .35rem;
+	border-radius: var(--r-control);
+	font-size: .78rem;
+	line-height: 1.4;
 	cursor: pointer;
+	transition: background-color 100ms ease;
 
+	&:hover {
+		background: var(--bg-hover);
+	}
 	input {
 		appearance: none;
-		margin: 0;
-		flex: none;
-		width: 1em;
-		height: 1em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .25em;
-		background: var(--fxki-bg-2);
 		display: grid;
 		place-content: center;
+		flex: none;
+		width: .95rem;
+		height: .95rem;
+		margin: 0;
+		border: 1px solid var(--border-card);
+		border-radius: 3px;
+		background: var(--bg-pill);
 		cursor: pointer;
 
 		&::before {
-			content: '';
-			width: .55em;
-			height: .55em;
+			content: "";
+			width: .55rem;
+			height: .55rem;
 			transform: scale(0);
-			background: var(--fxki-paper);
+			background: var(--fg-active);
 			clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 		}
 		&:checked {
-			background: var(--fxki-bl);
-			border-color: var(--fxki-bl);
+			border-color: var(--border-active);
+			background: var(--bg-active);
 
 			&::before {
 				transform: scale(1);
 			}
-		}
-		&:focus-visible {
-			outline: 2px solid var(--fxki-bl);
-			outline-offset: 1px;
 		}
 	}
 	.name {
@@ -253,20 +312,94 @@ label.check {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--foreground);
 	}
 	.count {
 		flex: none;
-		font-size: .7em;
-		color: var(--fxki-tx-2);
-		background: var(--fxki-ui);
-		border-radius: .75em;
-		padding: .1em .6em;
+		padding: .05rem .42rem;
+		border-radius: var(--r-pill);
+		background: light-dark(rgb(216 216 208 / .42), rgb(46 46 42 / .42)); /* --border at 42% */
+		color: var(--muted-foreground);
+		font-size: .68rem;
+		font-variant-numeric: tabular-nums;
 	}
 	&.zero {
-		opacity: .45;
+		opacity: .42;
 	}
-	&[hidden] {
-		display: none;
+}
+.map-star-icon {
+	margin-right: .3em;
+	color: var(--warning);
+}
+#filter-activities label.check {
+	font-size: .76rem;
+}
+
+/* time slot and category pills: the checkbox is visually hidden but stays
+ * focusable, and the label shows the focus ring; .on (set by map.ts) marks
+ * the checked ones */
+.slot-grid,
+.cat-pills {
+	label.check {
+		position: relative;
+		margin: 0;
+		border: 1px solid var(--border-pill);
+		background: var(--bg-pill);
+
+		&:hover {
+			background: var(--bg-hover);
+		}
+		&.on {
+			border-color: var(--border-active);
+			background: var(--bg-active);
+
+			.name,
+			.count {
+				color: var(--fg-active);
+				font-weight: 600;
+			}
+		}
+		&:has(input:focus-visible) {
+			outline: 2px solid var(--primary);
+			outline-offset: 1px;
+		}
+	}
+	input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+.slot-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: .3rem;
+
+	label.check {
+		gap: .25rem;
+		padding: .28rem .45rem;
+		font-size: .7rem;
+	}
+}
+.cat-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .32rem;
+
+	label.check {
+		gap: .35rem;
+		padding: .22rem .58rem;
+		border-radius: var(--r-pill);
+		font-size: .74rem;
+
+		.count {
+			padding: 0;
+			background: none;
+			opacity: .72;
+		}
 	}
 }
 
@@ -275,118 +408,210 @@ label.check {
 .sheet-toggle {
 	display: none;
 }
-.map-facilities > header {
-	padding: .6rem .75rem;
-	border-bottom: 1px solid var(--fxki-ui-2);
+.map-facs-head {
 	display: flex;
+	flex: none;
 	flex-direction: column;
-	gap: .4rem;
+	gap: .5rem;
+	padding: .75rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
 
-	.row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: .5rem;
+	.search-field > .icon {
+		left: .6rem;
+		font-size: .8rem;
 	}
+	.search-field > .input {
+		padding-block: .32rem;
+		padding-left: 1.75rem;
+		font-size: .75rem;
+	}
+}
+.map-facs-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
 }
 #fac-count {
-	font-size: .8rem;
-	color: var(--fxki-tx-2);
+	font-size: .75rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted-foreground);
 }
 #fac-order {
-	font: inherit;
-	font-size: .8rem;
-	background: var(--fxki-bg);
-	color: inherit;
-	border: 1px solid var(--fxki-ui-3);
-	border-radius: .3rem;
-	padding: .1em .25em;
-}
-#fac-search {
-	width: 100%;
-	font: inherit;
-	font-size: .85rem;
-	padding: .3em .5em;
-	border: 1px solid var(--fxki-ui-3);
-	border-radius: .3rem;
-	background: var(--fxki-bg);
-	color: inherit;
-}
-ul#fac-list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-	overflow-y: auto;
-	flex: 1;
-	min-height: 0;
+	padding: .2rem .4rem;
+	font-size: .75rem;
+	cursor: pointer;
 }
 #fac-list {
-	li {
-		padding: .5rem .75rem;
-		border-bottom: 1px solid var(--fxki-ui);
-		cursor: pointer;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 6px;
+	min-height: 0;
+	margin: 0;
+	padding: .5rem;
+	overflow-y: auto;
+	list-style: none;
+}
+.fac-group-head {
+	display: flex;
+	align-items: center;
+	gap: .45rem;
+	padding: .2rem .15rem .05rem;
 
-		&:hover,
-		&.hl {
-			background: var(--fxki-bg-3);
-		}
-		&:hover h2 a,
-		&.hl h2 a {
-			text-decoration: underline;
-		}
+	&:not(:first-child) {
+		margin-top: .35rem;
 	}
-	h2 {
+	h3 {
+		display: flex;
+		align-items: center;
+		gap: .3rem;
 		margin: 0;
-		font-size: .875rem;
+		font-size: .69rem;
 		font-weight: 600;
-		line-height: 1.3;
+		line-height: 1.4;
+		letter-spacing: .02em;
+		color: var(--muted-foreground);
+	}
+	&.starred h3::before {
+		content: "";
+		width: .85rem;
+		height: .85rem;
+		background: var(--warning);
+		-webkit-mask: svg-icon(star-filled) center / contain no-repeat;
+		mask: svg-icon(star-filled) center / contain no-repeat;
+	}
+}
+.fac-group-rule {
+	flex: 1;
+	height: 1px;
+	background: var(--border);
+}
+.fac-list-empty {
+	padding: 2rem .75rem;
+	font-size: .75rem;
+	text-align: center;
+	color: var(--muted-foreground);
+}
+.fac-item {
+	padding: .55rem .68rem;
+	border: 1px solid var(--border);
+	border-radius: var(--r-control);
+	background: var(--card);
+	cursor: pointer;
+	transition: background-color 100ms ease, border-color 100ms ease;
 
-		a {
-			color: inherit;
-			text-decoration: none;
+	&:hover,
+	&.hl {
+		border-color: var(--border-card);
+		background: var(--row-neutral-hover);
+
+		.fac-name-link {
+			color: var(--link);
+			text-decoration: underline;
+			text-underline-offset: 2px;
 		}
 		.fac-star {
-			margin-left: .3em;
+			opacity: 1;
 		}
 	}
-	.addr {
-		margin: .1rem 0 0;
-		font-size: .75rem;
-		color: var(--fxki-tx-2);
-		line-height: 1.3;
+	.fac-star {
+		flex: none;
+		margin-top: .1rem;
+		font-size: .85rem;
+		opacity: .42;
+
+		&.on {
+			opacity: 1;
+		}
 	}
 }
+.fac-item-top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: .5rem;
+}
+.fac-name-link {
+	min-width: 0;
+	font-size: .8125rem;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--foreground);
+}
+.fac-item-meta {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: .5rem;
+	margin-top: .25rem;
+	font-size: .6875rem;
+	line-height: 1.35;
+	color: var(--muted-foreground);
+}
+.fac-street {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.fac-dist,
+.fac-item-count {
+	flex: none;
+	font-size: .65625rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.fac-dist {
+	margin-left: auto;
 
-/* map markers and popups */
+	&:empty {
+		display: none;
+	}
+	&::after {
+		content: "·";
+		margin-left: .375rem;
+		opacity: .45;
+	}
+}
+.fac-item-count.matching {
+	font-weight: 500;
+	color: var(--fg-active);
+}
 
-/* a thin teardrop (pin.ts) with its tip on the facility; the wrapper is larger
- * than the visible pin to give a bigger click target */
-.fac-pin {
+/* map markers (pin.ts pinDotIcon): a circle centered on the facility */
+
+.fac-dot-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.fac-dot {
 	display: block;
-	width: 18px;
-	height: 26px;
-	margin: 4px auto 0; /* tip at the wrapper's bottom center (the icon anchor) */
-	fill: var(--fxki-bl);
-	stroke: var(--fxki-bg);
-	stroke-width: 1.2;
-	filter: drop-shadow(0 1px 2px rgb(0 0 0 / .4));
-	opacity: .75;
-	transform-origin: 50% 100%; /* grow from the tip so it stays anchored */
-	/* longhand: a comma-separated transition shorthand hangs the embedded
-	 * postcss (internal/postcss) in an infinite loop */
-	transition-property: transform, opacity;
-	transition-duration: .1s;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--pin-stroke);
+	border-radius: 50%;
+	background: var(--pin-fill);
+	box-shadow: 0 1px 4px rgb(0 0 0 / .35);
+	/* longhand transition; see the comment at .edge-arrow */
+	transition-property: transform, background-color;
+	transition-duration: .11s;
 
 	&.starred {
-		fill: var(--fxki-gr);
+		width: 16px;
+		height: 16px;
+		background: var(--pin-starred);
 	}
 }
-.fac-pin-wrap.hl .fac-pin {
-	transform: scale(1.25);
-	fill: var(--fxki-or);
-	opacity: 1;
+.fac-dot-wrap.hl .fac-dot {
+	transform: scale(1.38);
+	background: var(--pin-hl);
 }
-/* edge arrows: blue indicators at the map edge pointing to off-screen facilities.
+
+/* edge arrows: indicators at the map edge pointing to off-screen facilities.
  * The overlay tracks container coordinates, so it lives outside the (transformed)
  * map panes; z-index keeps it above the markers but below the leaflet controls. */
 .edge-arrows {
@@ -397,19 +622,19 @@ ul#fac-list {
 }
 .edge-arrow {
 	position: absolute;
-	width: 26px;
-	height: 26px;
+	width: 24px;
+	height: 24px;
 	margin: 0;
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--fxki-bl);
+	color: var(--pin-fill);
 	cursor: pointer;
 	pointer-events: auto;
 	opacity: .85;
-	filter: drop-shadow(0 1px 2px rgb(0 0 0 / .35));
-	/* longhand only: a comma-separated transition shorthand hangs the embedded
-	 * postcss, and the inline transform (rotation) must not animate as the map moves */
+	filter: drop-shadow(0 1px 2px rgb(0 0 0 / .32));
+	/* longhand only: the inline transform (rotation) must not animate as the
+	 * map moves */
 	transition-property: opacity;
 	transition-duration: .1s;
 
@@ -425,50 +650,24 @@ ul#fac-list {
 	}
 }
 
-/* the shared flexoki restyling (container, attribution, tooltips) comes from
- * leaflet-theme.css; only the map page's own leaflet chrome is styled here */
-.leaflet-bar a {
-	background: var(--fxki-bg);
-	color: var(--fxki-tx);
-	border-bottom-color: var(--fxki-ui-2);
+/* popups (the shared chrome is in leaflet-theme.css) */
 
-	&:hover,
-	&:focus {
-		background: var(--fxki-bg-2);
-		color: var(--fxki-tx);
-	}
-	&.leaflet-disabled {
-		background: var(--fxki-bg-2);
-		color: var(--fxki-tx-3);
-	}
-}
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-	background: var(--fxki-bg);
-	color: var(--fxki-tx);
-}
 .leaflet-popup-content {
-	font: inherit;
-	font-size: .85rem;
-	line-height: 1.4;
-	margin: .8rem 1rem;
+	margin: .9rem 1rem;
+	font-size: .8rem;
+	line-height: 1.45;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip-container {
 	animation: fac-popup-in .2s ease-out;
 }
 .leaflet-container a.leaflet-popup-close-button {
-	width: 2rem;
-	height: 2rem;
-	padding: 0;
-	font-size: 1.4rem;
-	line-height: 2rem;
-	text-align: center;
-	color: var(--fxki-tx-2);
-
-	&:hover {
-		color: var(--fxki-tx);
-	}
+	top: 4px;
+	right: 4px;
+	width: 28px;
+	height: 28px;
+	font-size: 18px;
+	line-height: 26px;
 }
 @keyframes fac-popup-in {
 	from {
@@ -476,11 +675,10 @@ ul#fac-list {
 		transform: translateY(4px);
 	}
 }
-
 .fac-popup-loading,
 .fac-popup-error {
 	font-size: .8rem;
-	color: var(--fxki-tx-2);
+	color: var(--muted-foreground);
 }
 
 /* facility details panel over the map (mobile only; the map popups are used on
@@ -490,39 +688,34 @@ ul#fac-list {
 	display: none;
 	flex-direction: column;
 	position: absolute;
-	inset: .75rem .75rem 3rem;
+	inset: .75rem .75rem 3.25rem;
 	z-index: 1100;
-	background: var(--fxki-bg);
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .5rem;
-	box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
 	overflow: hidden;
-	animation: fac-popup-in .2s ease-out;
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+	background: var(--card);
+	box-shadow: var(--shadow-float);
 
 	> header {
-		flex: none;
 		display: flex;
-		justify-content: flex-end;
-		padding: .4rem .6rem;
-		border-bottom: 1px solid var(--fxki-ui-2);
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		padding: .5rem .75rem;
+		border-bottom: 1px solid var(--border);
 	}
 }
-#fac-detail-close {
-	font: inherit;
-	font-size: .85rem;
-	padding: .25em 1em;
-	border: none;
-	border-radius: .3rem;
-	background: var(--fxki-bg-2);
-	color: inherit;
-	cursor: pointer;
+.fac-detail-label {
+	font-size: .75rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
 }
 #fac-detail-content {
 	flex: 1;
+	padding: .85rem 1rem;
 	overflow-y: auto;
-	padding: .6rem .9rem;
-	font-size: .85rem;
-	line-height: 1.4;
+	font-size: .82rem;
+	line-height: 1.45;
 }
 
 /* error banner */
@@ -537,21 +730,20 @@ ul#fac-list {
 	align-items: center;
 	gap: .75rem;
 	padding: .5rem 1rem;
-	background: light-dark(var(--fxki-red-50), var(--fxki-red-950));
-	color: var(--fxki-re);
-	border-top: 1px solid light-dark(var(--fxki-red-150), var(--fxki-red-900));
-	font-size: .85rem;
+	border-top: 1px solid var(--border-error);
+	background: var(--row-error);
+	color: var(--error);
+	font-size: .8125rem;
 
 	span {
 		flex: 1;
 	}
 	button {
-		font: inherit;
+		border: none;
+		background: none;
+		color: inherit;
 		font-size: 1.1rem;
 		line-height: 1;
-		background: none;
-		border: none;
-		color: inherit;
 		cursor: pointer;
 	}
 }
@@ -566,43 +758,46 @@ ul#fac-list {
 	z-index: 1500;
 	max-width: min(28rem, calc(100vw - 2rem));
 	padding: .5rem .9rem;
-	background: var(--fxki-bg-2);
-	color: var(--fxki-tx-2);
-	border: 1px solid var(--fxki-ui-3);
-	border-radius: .3rem;
-	font-size: .85rem;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-control);
+	background: var(--card);
+	color: var(--muted-foreground);
+	font-size: .8125rem;
+	box-shadow: var(--shadow-pop);
 	cursor: pointer;
+}
+
+/* three panes get tight just above the mobile breakpoint */
+@media (max-width: 1100px) {
+	body.map-page {
+		--map-filters-w: 248px;
+		--map-facs-w: 248px;
+	}
 }
 
 /* narrow screens: filters become an overlay panel behind a bar of chips, and
  * the facility list becomes an expandable bottom sheet */
 
 @media (max-width: 900px) {
-	.mobile-only {
-		display: flex;
-	}
 	.map-filterbar {
 		display: flex;
 	}
 	/* the filters become a full-screen overlay that fades/slides in and out. it
 	 * stays rendered (not display:none) so the close can transition; visibility
 	 * flips at the end of the fade via its stepped interpolation, so one
-	 * duration animates both directions. longhand transition (see .fac-pin). */
+	 * duration animates both directions */
 	.map-filters {
-		display: block;
 		position: fixed;
 		inset: 0;
-		width: auto;
-		min-width: 0;
 		z-index: 1400;
-		border-right: none;
+		width: auto;
+		border: 0;
 		visibility: hidden;
 		opacity: 0;
 		transform: translateY(8px);
 		pointer-events: none;
 		transition-property: opacity, transform, visibility;
-		transition-duration: .2s;
+		transition-duration: .18s;
 		transition-timing-function: ease-out;
 
 		body.filters-open & {
@@ -610,75 +805,67 @@ ul#fac-list {
 			opacity: 1;
 			transform: none;
 			pointer-events: auto;
-		}
-		> header.mobile-only {
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: .75rem;
-
-			h2 {
-				margin: 0;
-				font-size: 1rem;
-			}
+			/* visible at once, so the panel can take the focus */
+			transition-duration: .18s, .18s, 0s;
 		}
 	}
-	#btn-filters-done {
-		font: inherit;
-		font-size: .85rem;
-		padding: .25em 1em;
-		border: none;
-		border-radius: .3rem;
-		background: var(--fxki-bl);
-		color: var(--fxki-paper);
-		cursor: pointer;
+	.map-filters-head {
+		display: flex;
 	}
 	.map-facilities {
 		position: fixed;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		width: auto;
-		min-width: 0;
-		max-height: 55%;
 		z-index: 1200;
-		border-left: none;
-		border-top: 1px solid var(--fxki-ui-2);
-		box-shadow: 0 -2px 8px rgba(0, 0, 0, .15);
+		width: auto;
+		max-height: 58%;
+		border-left: 0;
+		border-top: 1px solid var(--border-card);
+		box-shadow: 0 -4px 16px rgb(0 0 0 / .16);
 	}
 	.sheet-toggle {
-		display: block;
-		font: inherit;
-		font-size: .85rem;
-		padding: .5em;
-		border: none;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-		flex: none;
-	}
-	.map-facilities > header,
-	ul#fac-list {
-		display: none;
-	}
-	body.list-open .map-facilities > header {
 		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: .4rem;
+		padding: .6rem .75rem;
+		border: 0;
+		background: var(--card);
+		color: var(--foreground);
+		font-size: .8rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		cursor: pointer;
+
+		.icon {
+			color: var(--muted-foreground);
+			transition: transform .15s ease;
+		}
+		&[aria-expanded="true"] .icon {
+			transform: rotate(180deg);
+		}
 	}
-	body.list-open ul#fac-list {
-		display: block;
+	/* collapsed sheet (without the script, the list stays expanded) */
+	body.map-js:not(.list-open) {
+		.map-facs-head,
+		#fac-list {
+			display: none;
+		}
 	}
 	/* the facility details are shown in a panel covering most of the map (with a
 	 * margin) instead of an anchored popup, so they can't get cut off. it fades
 	 * in/out like the filter overlay above (kept rendered so the close
-	 * transitions), replacing the open-only keyframe animation. */
+	 * transitions) */
 	.fac-detail {
 		display: flex;
 		visibility: hidden;
 		opacity: 0;
 		transform: translateY(8px);
 		pointer-events: none;
-		animation: none;
 		transition-property: opacity, transform, visibility;
-		transition-duration: .2s;
+		transition-duration: .18s;
 		transition-timing-function: ease-out;
 
 		body.detail-open & {
@@ -686,43 +873,79 @@ ul#fac-list {
 			opacity: 1;
 			transform: none;
 			pointer-events: auto;
+			/* visible at once, so the panel can take the focus */
+			transition-duration: .18s, .18s, 0s;
 		}
+	}
+	/* clear of the facilities sheet */
+	.map-noscript {
+		align-items: flex-start;
 	}
 	/* keep the attribution above the collapsed facilities sheet */
 	.leaflet-container .leaflet-bottom {
-		bottom: 2.4rem;
+		bottom: 2.6rem;
 	}
 	/* slightly larger filter controls for touch */
-	.map-filters h2 {
-		font-size: .8rem;
+	.map-sec-title {
+		font-size: .75rem;
 	}
 	.day-row button {
-		font-size: .8rem;
+		padding-block: .42rem;
+		font-size: .74rem;
 	}
 	label.check {
-		font-size: 1rem;
-		padding: .2em 0;
+		padding-block: .32rem;
+		font-size: .8125rem;
+	}
+	#filter-activities label.check {
+		font-size: .8125rem;
+	}
+	.slot-grid label.check {
+		padding: .36rem .55rem;
+		font-size: .76rem;
+	}
+	.cat-pills label.check {
+		padding: .3rem .65rem;
+		font-size: .78rem;
 	}
 	/* smaller edge arrows on mobile, scaling with the (smaller) viewport edge */
 	.edge-arrow {
-		width: clamp(16px, 5vmin, 26px);
-		height: clamp(16px, 5vmin, 26px);
+		width: clamp(16px, 5vmin, 24px);
+		height: clamp(16px, 5vmin, 24px);
 	}
 }
 
 /* print: the interactive map can't print usefully, so show just the list */
 @media print {
-	html, body { height: auto; overflow: visible; }
-	body.map-page, .map-main { display: block; }
-	.map-filterbar, .map-filters, .map-map { display: none; }
+	html,
+	body.map-page {
+		height: auto;
+		overflow: visible;
+	}
+	body.map-page,
+	.map-main {
+		display: block;
+	}
+	.map-filterbar,
+	.map-filters,
+	.map-map,
+	.sheet-toggle,
+	.map-facs-row select,
+	.map-facs-head .search-field {
+		display: none;
+	}
 	.map-facilities {
 		position: static;
 		width: auto;
 		max-height: none;
 		border: none;
+		box-shadow: none;
 	}
-	.map-facilities .sheet-toggle,
-	#fac-order,
-	#fac-search { display: none; }
-	ul#fac-list { display: block; }
+	body.map-page.map-js .map-facs-head,
+	body.map-page.map-js #fac-list {
+		display: flex;
+	}
+	#fac-list {
+		overflow: visible;
+	}
 }

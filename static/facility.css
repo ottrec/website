@@ -1,123 +1,224 @@
-/* facility article (shared between the map popups/details and the schedules pages) */
+/* facility article (WebsiteFacilityArticle), shared by the schedules pages,
+ * the facility modal, the map popups and details panel, and (the schedule
+ * tables only) the time machine. The top band (.facility-top) holds the
+ * header and the facility-level notices on the shelf color; the schedule
+ * groups follow. Standalone (map popups) the band is a rounded box; in the
+ * schedules page cards and the modal it spans the full width. */
 
 article.facility {
+	.facility-top {
+		padding: .75rem .9rem;
+		background: var(--bg-shelf);
+		border: 1px solid var(--border);
+		border-radius: var(--r-card);
+	}
 	.facility-header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 1rem;
-		margin: 0 0 .4rem;
-		padding-bottom: .4rem;
-		border-bottom: 1px solid var(--fxki-ui-2);
+		gap: .5rem 1rem;
 	}
 	hgroup {
+		min-width: 0;
 		margin: 0;
 	}
-	.facility-header-links {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: .1rem;
-		padding-top: .1rem;
-		font-size: .72rem;
-		white-space: nowrap;
-	}
-	h1 {
+	.facility-name {
 		margin: 0;
-		font-size: 1rem;
+		font-size: 1.1rem;
+		font-weight: 700;
 		line-height: 1.3;
+		letter-spacing: -.01em;
 
 		a {
 			color: inherit;
-			text-decoration: none;
 
 			&:hover {
-				color: var(--fxki-bl);
-				text-decoration: underline;
+				color: var(--link);
 			}
+		}
+		.fac-star {
+			margin-left: .1rem;
+			font-size: .9em;
 		}
 	}
 	.facility-region {
-		margin: .05rem 0 0;
-		font-size: .75rem;
-		color: var(--fxki-tx-2);
+		margin: .15rem 0 0;
+		font-size: .76rem;
+		color: var(--muted-foreground);
 	}
 	.facility-updated {
 		margin: .1rem 0 0;
 		font-size: .7rem;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 	}
-	section > h2,
-	.schedule-group > section > h4,
-	section > details > summary {
-		margin: 0 0 .15rem;
-		font-size: .65rem;
-		font-weight: 700;
-		letter-spacing: .06em;
-		text-transform: uppercase;
-		color: var(--fxki-tx-2);
-	}
-	section > details > summary {
-		cursor: pointer;
-	}
-	> section {
-		margin: .5rem 0;
-	}
-	address {
-		font-style: normal;
+	.facility-header-links {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: .1rem .75rem;
+		padding-top: .15rem;
 		font-size: .75rem;
+		white-space: nowrap;
 
-		p {
-			margin: .1rem 0;
+		a {
+			color: var(--foreground);
+
+			&:hover {
+				color: var(--link);
+			}
 		}
 	}
 	.facility-links {
 		display: flex;
 		flex-wrap: wrap;
 		gap: .25rem 1rem;
-		margin: .4rem 0;
-		font-size: .8rem;
+		margin: .45rem 0 0;
+		font-size: .78rem;
 
 		&:empty {
 			display: none;
 		}
 	}
-	.facility-url {
-		font-size: .85em;
+	.facility-address {
+		margin: .55rem 0 0;
 
-		a {
-			color: light-dark(var(--fxki-blue-400), var(--fxki-blue-600));
-			word-break: break-all;
-		}
-	}
-	/* the box chrome for the special hours, notifications, schedule changes,
-	 * errors, and reservation sections comes from .note-box in website.css */
-	.facility-errors ul {
-		margin: .15rem 0 0;
-		padding-left: 1.1em;
-		font-size: .72rem;
-		color: var(--fxki-re);
-	}
-	.schedule-group-reservation ul {
-		margin: 0;
-		padding-left: 1.1em;
-		font-size: .75rem;
-	}
-	.raw-html {
-		font-size: .72rem;
-
-		p, ul, ol {
-			margin: .15rem 0;
-			padding-left: 1.1em;
+		address {
+			font-style: normal;
+			font-size: .76rem;
 		}
 		p {
-			padding-left: 0;
+			margin: .1rem 0;
 		}
 	}
-	.facility-schedules > h2 {
-		display: none;
+	.facility-url a {
+		word-break: break-all;
 	}
-	/* times and date ranges (table and list views, popups, modal) */
+
+	/* facility-level notices (special hours, notifications, incomplete data):
+	 * short colored labels flush with the verbatim text */
+	.facility-advisories {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: .55rem 1.35rem;
+		margin: .6rem 0 0;
+		padding: .6rem 0 0;
+		border-top: 1px solid var(--border);
+	}
+	.adv-label {
+		margin: 0 0 .16rem;
+		font-size: .7rem;
+		font-weight: 600;
+		line-height: 1.4;
+		letter-spacing: .01em;
+		color: var(--warning);
+	}
+	.adv-info .adv-label {
+		color: var(--info);
+	}
+	.adv-error .adv-label {
+		color: var(--error);
+	}
+	.facility-address .adv-label {
+		color: var(--muted-foreground);
+	}
+	.facility-errors ul {
+		margin: 0;
+		padding-left: 1.15rem;
+		font-size: .75rem;
+		line-height: 1.44;
+		color: var(--error);
+	}
+
+	/* verbatim City HTML in the notices */
+	.raw-html {
+		font-size: .76rem;
+		line-height: 1.44;
+		overflow-wrap: break-word;
+
+		p {
+			margin: .16rem 0;
+		}
+		> :first-child {
+			margin-top: 0;
+		}
+		> :last-child {
+			margin-bottom: 0;
+		}
+		ul,
+		ol {
+			margin: .14rem 0;
+			padding-left: 1.15rem;
+		}
+		li {
+			margin: .08rem 0;
+		}
+		h1, h2, h3, h4, h5, h6 {
+			margin: .3rem 0 .12rem;
+			font-size: .75rem;
+			font-weight: 600;
+			letter-spacing: normal;
+		}
+	}
+
+	/* schedule groups */
+	.facility-schedules {
+		padding: .9rem 0 0;
+	}
+	.schedule-group {
+		margin: 1.1rem 0 0;
+
+		&:first-child {
+			margin-top: 0;
+		}
+	}
+	/* group title with the reservation links on the right */
+	.sg-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: .2rem .85rem;
+		margin: 0 0 .45rem;
+		padding-bottom: .28rem;
+		border-bottom: 1.5px solid var(--border);
+
+		> :first-child {
+			margin: 0;
+			font-size: .9rem;
+			font-weight: 600;
+			line-height: 1.35;
+		}
+	}
+	.grp-reservation {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .15rem .75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: .73rem;
+
+		a {
+			font-weight: 500;
+
+			&::after {
+				content: "\2197";
+				margin-left: .2em;
+				font-size: .85em;
+				opacity: .7;
+			}
+		}
+	}
+	/* group schedule changes: a quiet strip above the schedule */
+	.grp-changes {
+		margin: .3rem 0 .55rem;
+		padding: .38rem .65rem;
+		background: var(--row-neutral);
+		border-radius: var(--r-control);
+	}
+
+	/* times and date ranges (table and list views) */
 	.time,
 	.schedule-date,
 	.facility-updated {
@@ -125,51 +226,45 @@ article.facility {
 	}
 	/* de-emphasized am/pm suffixes on parsed times */
 	.time .ampm {
-		font-size: .85em;
+		font-size: .82em;
+		color: var(--muted-foreground);
 	}
-	.schedule-group {
-		margin: .75rem 0;
 
-		> h3 {
-			margin: 0 0 .25rem;
-			font-size: .85rem;
-			border-bottom: 2px solid var(--fxki-ui-2);
-			padding-bottom: .2rem;
-		}
-		> section {
-			margin: .4rem 0;
-		}
-	}
+	/* schedule tables (no sticky headers: they would only follow one of the
+	 * page and the horizontal scroll) */
 	.table-wrap {
 		overflow-x: auto;
-		margin: .6rem 0;
+		margin: .55rem 0;
 	}
 	table.schedule {
 		table-layout: fixed;
 		border-collapse: collapse;
 		min-width: 100%;
-		font-size: .7rem;
+		font-size: .78rem;
+		font-variant-numeric: tabular-nums;
 
 		caption {
+			padding: .2rem 0 .38rem;
 			text-align: left;
 			font-weight: 600;
-			padding: .25rem 0 .4rem;
 
 			.schedule-date {
-				font-weight: normal;
-				color: var(--fxki-tx-2);
+				font-weight: 400;
+				color: var(--muted-foreground);
 			}
 		}
-		th, td {
-			vertical-align: top;
-			border: 1px solid var(--fxki-ui-2);
-			padding: .3rem .5rem;
+		th,
+		td {
+			padding: .32rem .48rem;
+			border: 1px solid var(--border);
 			line-height: 1.45;
+			vertical-align: top;
 		}
 		thead th {
-			background: var(--fxki-bg-2);
-			text-align: center;
 			min-width: 5.5em;
+			background: var(--bg-shelf);
+			font-weight: 600;
+			text-align: center;
 
 			/* abbreviated day names on narrow screens */
 			.day-abbr {
@@ -187,15 +282,17 @@ article.facility {
 			}
 		}
 		tbody th {
+			min-width: 7.5em;
+			max-width: 11em;
+			background: var(--row-neutral);
+			font-weight: 600;
 			text-align: left;
 			vertical-align: middle;
-			font-weight: 600;
-			min-width: 7em;
-			max-width: 10em;
 			word-break: break-word;
-			background: var(--fxki-bg-2);
 		}
 		td {
+			background: var(--card);
+			font-size: .84rem;
 			text-align: center;
 
 			.time {
@@ -206,53 +303,56 @@ article.facility {
 	}
 	table.schedule-past,
 	table.schedule-future {
-		opacity: .4;
+		opacity: .45;
+	}
+	table.schedule-past caption::after,
+	table.schedule-future caption::after {
+		font-weight: 400;
+		color: var(--muted-foreground);
 	}
 	table.schedule-past caption::after {
-		content: ' (past)';
-		font-weight: normal;
-		color: var(--fxki-tx-2);
+		content: " (past)";
 	}
 	table.schedule-future caption::after {
-		content: ' (future)';
-		font-weight: normal;
-		color: var(--fxki-tx-2);
+		content: " (future)";
 	}
 
-	/* compact schedule list (schedules pages ?mode=list) */
+	/* compact schedule list (?mode=list): one day per line */
 	.schedule-list {
-		margin: .6rem 0;
-		font-size: .75rem;
+		margin: .55rem 0;
+		font-size: .78rem;
 
 		&.schedule-past,
 		&.schedule-future {
-			opacity: .4;
+			opacity: .45;
 		}
 		&.schedule-past .schedule-date::after {
-			content: ' (past)';
+			content: " (past)";
 		}
 		&.schedule-future .schedule-date::after {
-			content: ' (future)';
+			content: " (future)";
 		}
 	}
 	.schedule-list-activity {
-		margin: .45rem 0;
+		margin: .5rem 0;
 	}
 	.schedule-list-name {
 		margin: 0;
 		font-weight: 600;
 
 		.schedule-date {
-			font-weight: normal;
-			font-size: .9em;
-			color: var(--fxki-tx-2);
+			margin-left: .15rem;
+			font-weight: 400;
+			font-size: .88em;
+			color: var(--muted-foreground);
 		}
 	}
 	.schedule-list-times {
-		list-style: none;
-		margin: .1rem 0 0;
+		margin: .14rem 0 0;
 		padding: 0 0 0 1rem;
-		font-size: .7rem;
+		list-style: none;
+		font-size: .74rem;
+		line-height: 1.48;
 
 		li {
 			display: flex;
@@ -262,7 +362,7 @@ article.facility {
 		.day {
 			flex-shrink: 0;
 			min-width: 2.6em;
-			color: var(--fxki-tx-2);
+			color: var(--muted-foreground);
 		}
 		.times {
 			display: flex;
@@ -274,47 +374,79 @@ article.facility {
 		}
 	}
 
+	/* reservation requirement badges */
 	.resv {
 		display: inline-block;
+		margin-left: 2px;
+		padding: 1px 4px;
 		border-radius: 3px;
-		padding: 1px 3px;
-		line-height: 1;
 		font-size: .6rem;
 		font-weight: 700;
+		line-height: 1.1;
 		vertical-align: middle;
 		white-space: nowrap;
 	}
 	.resv-required {
-		background: light-dark(var(--fxki-blue-100), var(--fxki-blue-900));
-		color: var(--fxki-bl);
+		background: var(--bg-active);
+		color: var(--fg-active);
 
 		&::after {
-			content: 'R';
+			content: "R";
 		}
 	}
 	.resv-maybe {
-		background: var(--fxki-ui);
-		color: var(--fxki-tx-2);
+		border: 1px solid var(--border);
+		background: var(--bg-subtle);
+		color: var(--muted-foreground);
 
 		&::after {
-			content: 'R?';
+			content: "R?";
 		}
 	}
 }
 
-/* ephemeral facility-schedule modal (facilitymodal.ts): the shared modal shell
- * (website.css) showing a facility's full schedule without navigating; only
- * the content styles live here. */
+/* full-width top band in the schedules page cards and the modal */
+.schedules-facility article.facility .facility-top,
+.facmodal article.facility .facility-top {
+	border: 0;
+	border-bottom: 1px solid var(--border);
+	border-radius: 0;
+}
+.schedules-facility article.facility {
+	.facility-top {
+		padding: .9rem 1.15rem .85rem;
+		border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+	}
+	.facility-schedules {
+		padding: .95rem 1.15rem 1.05rem;
+	}
+}
 
-/* keep the facility header clear of the absolute close button (modal + map popup) */
-.facmodal .facility-header,
+/* facility modal (facilitymodal.ts): the band bleeds into the modal padding
+ * and keeps clear of the close button */
+.facmodal {
+	.modal-close {
+		background: transparent;
+	}
+	article.facility .facility-top {
+		margin: -1rem -1.25rem 0;
+		padding: 1rem 1.25rem .85rem;
+	}
+	article.facility .facility-header {
+		padding-right: 2rem;
+	}
+	article.facility .facility-schedules {
+		padding-top: .95rem;
+	}
+}
+/* map popups: keep the header clear of the close button */
 .fac-popup .facility-header {
-	padding-right: 1.75rem;
+	padding-right: 1.25rem;
 }
 .facmodal-loading,
 .facmodal-empty {
 	font-size: .85rem;
-	color: var(--fxki-tx-3);
+	color: var(--muted-foreground);
 }
 
 /* print: avoid splitting schedule tables/rows across pages */
@@ -322,57 +454,4 @@ article.facility {
 	article.facility table,
 	article.facility tr,
 	article.facility .schedule-list-activity { break-inside: avoid; }
-}
-
-/* incomplete-data section (today + activity landing pages): facilities whose
- * data couldn't be fully read, with the messages. Rows open the errors modal
- * (JS); the facility link is the no-JS path. */
-.facerrs {
-	margin: 2rem 0 0;
-
-	h2 {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.15rem;
-		margin: 0 0 .5rem;
-	}
-}
-
-.facerrs-note {
-	margin: -.25rem 0 .75rem;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-.facerrs-list {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	font-size: .85rem;
-
-	> li {
-		padding: .35rem .35rem .4rem;
-		border-top: 1px solid var(--fxki-ui-2);
-		line-height: 1.4;
-		/* the whole row opens the errors modal (JS) */
-		cursor: pointer;
-
-		&:hover {
-			background: light-dark(rgb(0 0 0 / .03), rgb(255 255 255 / .04));
-		}
-	}
-}
-
-.facerrs-fac {
-	color: var(--fxki-tx-2);
-	font-weight: 500;
-
-	&:hover {
-		text-decoration: underline;
-	}
-}
-
-.facerrs-msgs {
-	margin: .1rem 0 0;
-	padding: 0 0 0 1.1rem;
-	color: var(--fxki-tx-2);
 }

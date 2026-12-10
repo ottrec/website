@@ -39,22 +39,24 @@ type Options struct {
 const xhtml xmlwriter.NS = "http://www.w3.org/1999/xhtml"
 
 const css = `
-	/* flexoki palette, matching the main ottrec.ca website (website.css) */
+	/* ink and paper palette, matching the main ottrec.ca website (website.css) */
 	:root {
 		color-scheme: light dark;
-		--bg:    light-dark(#FFFCF0, #100F0F); /* paper / black */
-		--bg-2:  light-dark(#F2F0E5, #1C1B1A); /* base-50 / base-950 */
-		--bg-3:  light-dark(#E6E4D9, #282726); /* base-100 / base-900 */
-		--tx:    light-dark(#100F0F, #CECDC3); /* black / base-200 */
-		--tx-2:  light-dark(#6F6E69, #878580); /* base-600 / base-500 */
-		--ui-2:  light-dark(#DAD8CE, #343331); /* base-150 / base-850 */
-		--bl:    light-dark(#205EA6, #4385BE); /* blue-600 / blue-400 */
-		--bl-bg: light-dark(#E1ECEB, #133051); /* blue-50 / blue-850 */
-		--ye-bg: light-dark(#FAEEC6, #241E08); /* yellow-50 / yellow-950 */
-		--ye-ui: light-dark(#F1D67E, #503D02); /* yellow-150 / yellow-850 */
-		--re:    light-dark(#AF3029, #D14D41); /* red-600 / red-400 */
-		--re-bg: light-dark(#FFE1D5, #261312); /* red-50 / red-950 */
-		--re-ui: light-dark(#FDB2A2, #551B18); /* red-150 / red-850 */
+		--bg:    light-dark(#F6F6F3, #121210); /* background */
+		--bg-2:  light-dark(#FFFFFF, #1A1A18); /* card */
+		--bg-3:  light-dark(#F1F1EC, #242421); /* bg-subtle */
+		--tx:    light-dark(#121211, #ECECE6); /* foreground */
+		--tx-2:  light-dark(#5C5C57, #A1A19A); /* muted-foreground */
+		--ui-2:  light-dark(#D8D8D0, #2E2E2A); /* border */
+		--bl:    light-dark(#0B5CAD, #74B4F6); /* link */
+		--bl-bg: light-dark(#DCEAF8, #1B3552); /* bg-active */
+		--ye-bg: light-dark(#FFFBEB, #2A2112); /* row-warning */
+		--ye-ui: light-dark(#EBDDBB, #483A1C); /* border-warning-soft */
+		--re:    light-dark(#B91C1C, #F87171); /* error */
+		--re-bg: light-dark(#FEF2F2, #2B1718); /* row-error */
+		--re-ui: light-dark(#F3C6C6, #58282A); /* border-error */
+		--sans:  'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		--mono:  'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	}
 
 	html {
@@ -66,19 +68,23 @@ const css = `
 		margin: 0;
 		font-size: .875rem;
 		line-height: 1.5;
-		font-family: 'Source Sans 3', system-ui, sans-serif;
+		font-family: var(--sans);
 	}
 	h1, h2, h3, h4 {
 		margin: 0;
 		line-height: 1.3;
-		font-family: 'Source Sans 3', system-ui, sans-serif;
+		font-family: var(--sans);
 		font-weight: 700;
+	}
+	code {
+		font-family: var(--mono);
 	}
 
 	main > article {
 		margin: 1rem;
 		padding: .875rem 1.125rem 1.25rem;
-		border-radius: .6rem;
+		border: 1px solid var(--ui-2);
+		border-radius: .375rem;
 		background: var(--bg-2);
 	}
 	article > hgroup {
@@ -87,8 +93,8 @@ const css = `
 		border-bottom: 1px solid var(--ui-2);
 	}
 	article > hgroup h1 {
-		font-family: 'Source Serif 4', Georgia, serif;
 		font-size: 1.2em;
+		letter-spacing: -.015em;
 	}
 	article > hgroup p {
 		margin: .2em 0 0;
@@ -110,13 +116,13 @@ const css = `
 	.facility-address-section, .schedule-group-reservation {
 		background: var(--bg-3);
 		padding: .45em .7em;
-		border-radius: .4rem;
+		border-radius: .25rem;
 		border: 1px solid var(--ui-2);
 	}
 	.facility-special-hours, .facility-notifications, .schedule-group-schedule-changes {
 		background: var(--ye-bg);
 		padding: .45em .7em;
-		border-radius: .4rem;
+		border-radius: .25rem;
 		border: 1px solid var(--ye-ui);
 	}
 	.facility-special-hours .raw-html,
@@ -131,7 +137,7 @@ const css = `
 	.facility-errors {
 		background: var(--re-bg);
 		padding: .45em .7em;
-		border-radius: .4rem;
+		border-radius: .25rem;
 		border: 1px solid var(--re-ui);
 	}
 
@@ -172,7 +178,7 @@ const css = `
 		font-size: .85em;
 		background: var(--bg-3);
 		padding: .4em .65em;
-		border-radius: .35rem;
+		border-radius: .25rem;
 		margin-top: .35em;
 		border: 1px solid var(--ui-2);
 	}
@@ -190,7 +196,7 @@ const css = `
 		margin: .2em 0;
 	}
 	.raw-html h3, .raw-html h4 {
-		font-family: 'Source Sans 3', system-ui, sans-serif;
+		font-family: var(--sans);
 		font-size: .85em;
 		font-weight: 600;
 		margin: .5em 0 .1em;
@@ -245,7 +251,8 @@ const css = `
 		border-collapse: collapse;
 		min-width: 100%;
 		font-size: .8em;
-		font-family: 'Asap', 'Source Sans 3', sans-serif;
+		font-family: var(--sans);
+		font-variant-numeric: tabular-nums;
 	}
 	table caption {
 		text-align: left;

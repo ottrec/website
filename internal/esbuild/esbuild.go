@@ -11,9 +11,10 @@ import (
 )
 
 // LocalFS returns a plugin that resolves the bundle's relative imports (./,
-// ../) against fsys, loading them as TypeScript/JavaScript. This lets the
-// standalone entry modules import shared sibling modules even when the sources
-// are embedded rather than on disk.
+// ../) against fsys, loading them as TypeScript/JavaScript, or as a string
+// default export for .svg files. This lets the standalone entry modules import
+// shared sibling modules even when the sources are embedded rather than on
+// disk.
 func LocalFS(fsys fs.FS) api.Plugin {
 	const namespace = "local"
 	return api.Plugin{
@@ -43,8 +44,11 @@ func LocalFS(fsys fs.FS) api.Plugin {
 				}
 				contents := string(data)
 				loader := api.LoaderTS
-				if path.Ext(args.Path) == ".js" {
+				switch path.Ext(args.Path) {
+				case ".js":
 					loader = api.LoaderJS
+				case ".svg":
+					loader = api.LoaderText
 				}
 				return api.OnLoadResult{Contents: &contents, Loader: loader}, nil
 			})

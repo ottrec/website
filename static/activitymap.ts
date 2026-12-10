@@ -1,13 +1,13 @@
 'use strict'
 
-// Minimal facility map for the activity landing pages: just markers for the
-// facilities offering the activity, no filtering (that's what the full /map is
-// for). Progressive enhancement over the server-rendered facility list; a
-// noscript fallback links to /map. Marker popups reuse the facility modal
-// (facilitymodal.ts) via the data-facility-modal link.
+// Minimal facility map for the category landing pages: markers for the
+// facilities offering the activity (starred ones highlighted), no filtering
+// (that's what the full /map is for). Progressive enhancement over the
+// server-rendered facility list; a noscript fallback links to /map. Marker
+// clicks open the facility modal (facilitymodal.ts).
 
 import * as L from 'leaflet'
-import {pinIcon} from './pin'
+import {pinDotHTML, pinDotIcon, tooltipHTML} from './pin'
 import {tileAttribution, tileSubdomains, tileURL} from './tiles'
 
 interface Fac {
@@ -34,7 +34,7 @@ if (el && dataEl) {
 	const map = L.map(el, {
 		maxBounds: [[44.8, -76.6], [45.7, -75.0]],
 		maxBoundsViscosity: 1,
-		minZoom: 10,
+		minZoom: 9,
 		scrollWheelZoom: false, // don't hijack page scroll in an embedded widget
 		dragging: !L.Browser.mobile, // on touch, let a single-finger drag scroll the page
 	}).setView([45.4215, -75.6972], 11)
@@ -47,11 +47,14 @@ if (el && dataEl) {
 	darkQuery.addEventListener('change', () => tiles.setUrl(tileURL(effectiveDark())))
 	window.addEventListener('themechange', () => tiles.setUrl(tileURL(effectiveDark())))
 
+	const starred = (slug: string) => typeof ottrecStarred !== 'undefined' && ottrecStarred.has(slug)
+	const markers: {f: Fac; marker: L.Marker}[] = []
 	const bounds: L.LatLngTuple[] = []
 	for (const f of facs) {
 		if (!f.lat && !f.lng) continue
-		const marker = L.marker([f.lat, f.lng], {icon: pinIcon(false)}).addTo(map)
-		marker.bindTooltip(f.name, {direction: 'top'})
+		const marker = L.marker([f.lat, f.lng], {icon: pinDotIcon(starred(f.slug))}).addTo(map)
+		markers.push({f, marker})
+		marker.bindTooltip(tooltipHTML(f.name), {direction: 'top'})
 		// open the facility schedule modal directly (no intermediate popup)
 		marker.on('click', () => {
 			const open = (window as unknown as {ottrecFacilityModal?: (slug: string) => void}).ottrecFacilityModal
@@ -60,5 +63,20 @@ if (el && dataEl) {
 		})
 		bounds.push([f.lat, f.lng])
 	}
-	if (bounds.length) map.fitBounds(bounds, {padding: [30, 30], maxZoom: 14})
+	// refit once the page has laid out (the container can still change size
+	// while the stylesheets and fonts load)
+	const fit = () => {
+		if (!bounds.length) return
+		map.invalidateSize()
+		map.fitBounds(bounds, {padding: [16, 16], maxZoom: 14})
+	}
+	fit()
+	if (document.readyState !== 'complete') window.addEventListener('load', fit, {once: true})
+
+	if (typeof ottrecStarred !== 'undefined') ottrecStarred.onchange(() => {
+		for (const {f, marker} of markers) {
+			const el = marker.getElement()
+			if (el) el.innerHTML = pinDotHTML(starred(f.slug))
+		}
+	})
 }

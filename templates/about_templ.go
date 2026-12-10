@@ -12,6 +12,10 @@ import (
 	"github.com/ottrec/website/static"
 )
 
+// AboutLastModified is the date the /about page content last changed, for the
+// sitemap lastmod. Update it when editing the page.
+const AboutLastModified = "2026-12-09"
+
 func WebsiteAboutPage(params WebsiteParams) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -45,58 +49,68 @@ func WebsiteAboutPage(params WebsiteParams) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main><h1>About</h1><section id=\"about\"><p>ottrec.ca is an unofficial website created by <a href=\"https://github.com/pgaskin\">Patrick Gaskin</a> that makes it easier to find City of Ottawa drop-in recreation activities and facilities.</p></section><section id=\"articles\"><h2>Articles</h2><ul><li><a href=\"/about/ottrecql\">ottrecql</a> &mdash; the advanced search query language reference.</li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<main class=\"page about-split\"><aside class=\"about-toc\" aria-labelledby=\"about-toc-title\"><h2 class=\"about-toc-title\" id=\"about-toc-title\">On this page</h2><nav class=\"about-toc-links\" data-scrollspy><a href=\"#about\">About</a> <a href=\"#articles\">Articles</a> ")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if aboutExtra != nil {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"#feedback\">Feedback</a> ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<a href=\"#advanced-search\">Advanced Search</a> <a href=\"#starred\">Starred Facilities</a> <a href=\"#data-ottrec-ca\">Dataset</a> <a href=\"#data\">Data Sources</a> <a href=\"#terms\">Terms</a> <a href=\"#attribution\">Attribution</a></nav><ul class=\"about-toc-quick\"><li><a href=\"mailto:info@ottrec.ca\">info@ottrec.ca</a></li><li><a href=\"https://data.ottrec.ca\">data.ottrec.ca ↗</a></li><li><a href=\"https://github.com/ottrec\">github.com/ottrec ↗</a></li></ul></aside><div class=\"about-main\"><header id=\"about\" class=\"about-intro\"><h1>About ottrec.ca</h1><p>ottrec.ca is built and maintained by <a href=\"https://github.com/pgaskin\">Patrick Gaskin</a> to make it easier to find City of Ottawa drop-in recreation activities and facilities.</p></header><section id=\"articles\" class=\"card about-card\"><h2>Articles</h2><ul class=\"about-articles\"><li><a href=\"/about/ottrecql\"><span class=\"about-article-title\">ottrecql <span aria-hidden=\"true\">→</span></span> <span class=\"about-article-blurb\">the advanced search query language reference</span></a></li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, slug := range aboutArticleSlugs() {
 				if page, ok := AboutContentBySlug(slug); ok {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<li><a href=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<li><a href=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var3 templ.SafeURL
 					templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/about/" + slug))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 32, Col: 52}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 64, Col: 50}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\"><span class=\"about-article-title\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var4 string
 					templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(page.AboutLabel)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 32, Col: 72}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 65, Col: 61}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</a> &mdash; ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, " <span aria-hidden=\"true\">→</span></span> <span class=\"about-article-blurb\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var5 string
 					templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(page.AboutBlurb)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 32, Col: 104}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 66, Col: 61}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span></a></li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</ul></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</ul></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -104,7 +118,7 @@ func WebsiteAboutPage(params WebsiteParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<section id=\"advanced-search\"><h2>Advanced Search</h2><p>The <a href=\"/schedules?advanced=1\">schedules</a> page has an advanced search that filters drop-in times with a small query language, ottrecql, by activity, facility, weekday, time, date, and location. The <a href=\"/about/ottrecql\">query language reference</a> documents the syntax with examples.</p></section><section id=\"starred\"><h2>Starred Facilities</h2><p>Facilities starred on the map and schedules pages are stored locally in this browser.</p><p class=\"starred-actions\" id=\"starred-actions\" hidden><button type=\"button\" id=\"starred-save\">Save</button> <button type=\"button\" id=\"starred-restore\">Restore</button> <button type=\"button\" id=\"starred-clear\">Clear</button></p></section><section id=\"data-ottrec-ca\"><h2>Dataset</h2><p>The dataset powering this website is available at <a href=\"https://data.ottrec.ca\">data.ottrec.ca</a> and updated daily. There's also an API for getting historical versions.</p><p>Data is available as simplified CSV/JSON, or raw Protobuf/Textpb/JSON. A detailed schema is included for both formats.</p></section><section id=\"terms\"><h2>Terms</h2><p>This site is provided as-is, without warranty of any kind. Although I have tried my best to ensure the data is complete, there may occasionally be missing errors or outdated information.</p><p>Nevertheless, this site will be more accurate than pretty much other one since I parse the data in a much more reliable way and have many more verification passes on the data. Most importantly, unrecognized data will result in an error being shown rather than silently leaving out times or schedules.</p><p>If you need to confirm information, check the links to the official schedule page (and keep in mind the even these have been outdated in the past, so call the facility if you really want to know for sure).</p></section><section id=\"data\"><h2>Data Sources</h2><p>All schedule information is automatically collected from the individual facility pages on <a href=\"https://ottawa.ca/en/recreation-and-parks\">ottawa.ca</a> every evening. The date of the data in use is shown at the top of every page, and each facility links back to its source page.</p><p>Dates, times, and activity names are parsed and normalized automatically, and categories are matched by activity name, so entries can occasionally be missing, miscategorized, or out of date. When something on a source page fails to parse, an error is displayed on the facility's schedules.</p><p>For information about the region labels, see <a href=\"/about/regions\">here</a>.</p></section><section id=\"attribution\"><h2>Attribution</h2><p style=\"font-size: 0.75em\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div class=\"card about-card\"><section id=\"advanced-search\"><h2>Advanced Search</h2><p>The <a href=\"/schedules?advanced=1\">schedules</a> page has an advanced search that filters drop-in times with a small query language, ottrecql, by activity, facility, weekday, time, date, and location. The <a href=\"/about/ottrecql\">query language reference</a> documents the syntax with examples.</p></section><section id=\"starred\"><h2>Starred Facilities</h2><p>Facilities starred on the map and schedules pages are stored locally in this browser.</p><div class=\"about-starred-actions\" id=\"starred-actions\" hidden><button type=\"button\" class=\"btn\" id=\"starred-save\">Save</button> <button type=\"button\" class=\"btn\" id=\"starred-restore\">Restore</button> <button type=\"button\" class=\"btn about-btn-danger\" id=\"starred-clear\">Clear</button></div></section></div><div class=\"card about-card\"><section id=\"data-ottrec-ca\"><h2>Dataset</h2><p>The dataset powering this website is available at <a href=\"https://data.ottrec.ca\">data.ottrec.ca</a> and updated daily. There's also an API for getting historical versions.</p><p>Data is available as simplified CSV/JSON, or raw Protobuf/Textpb/JSON. A detailed schema is included for both formats.</p></section><section id=\"data\"><h2>Data Sources</h2><p>All schedule information is automatically collected from the individual facility pages on <a href=\"https://ottawa.ca/en/recreation-and-parks\">ottawa.ca</a> every evening. The date of the data in use is shown at the top of every page, and each facility links back to its source page.</p><p>Dates, times, and activity names are parsed and normalized automatically, and categories are matched by activity name, so entries can occasionally be missing, miscategorized, or out of date. When something on a source page fails to parse, an error is displayed on the facility's schedules.</p><p>For information about the region labels, see <a href=\"/about/regions\">here</a>.</p></section><section id=\"terms\"><h2>Terms</h2><p>This site is provided as-is, without warranty of any kind. Although I have tried my best to ensure the data is complete, there may occasionally be missing entries or outdated information.</p><p>Nevertheless, this site will be more accurate than pretty much any other one since I parse the data in a much more reliable way and have many more verification passes on the data. Most importantly, unrecognized data will result in an error being shown rather than silently leaving out times or schedules.</p><p>If you need to confirm information, check the links to the official schedule page (and keep in mind that even these have been outdated in the past, so call the facility if you really want to know for sure).</p></section><section id=\"attribution\"><h2>Attribution</h2><p class=\"about-attribution\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -112,18 +126,35 @@ func WebsiteAboutPage(params WebsiteParams) templ.Component {
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(line)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 92, Col: 12}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 131, Col: 14}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<br>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<br>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "Map tiles @templ.Raw(mapTiles.Attribution)<br>Website © <a href=\"https://github.com/pgaskin\">Patrick Gaskin</a></p></section></main>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "Map tiles")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(" ")
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 134, Col: 21}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.Raw(mapTiles.Attribution).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<br>Website © <a href=\"https://github.com/pgaskin\">Patrick Gaskin</a></p></section></div></div></main>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -131,20 +162,33 @@ func WebsiteAboutPage(params WebsiteParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, " <script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, " <script src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.StarredJS))
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.StarredJS))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 102, Col: 45}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 144, Col: 45}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\"></script>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\"></script> <script src=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.ScrollSpyJS))
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `about.templ`, Line: 145, Col: 47}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" defer></script>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

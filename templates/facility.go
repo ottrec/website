@@ -1,7 +1,9 @@
 package templates
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"iter"
 	"net/url"
 	"strconv"
@@ -28,8 +30,8 @@ type WebsiteFacilityArticleOptions struct {
 	// of Ottawa links on the right side of the header.
 	HeaderLinks bool
 	// List renders the schedules as compact per-activity day/time lists
-	// instead of tables, eliding the group titles and schedule captions, and
-	// makes the special hours/notifications/changes sections collapsible.
+	// instead of tables, with the date range on each activity instead of a
+	// schedule caption.
 	List bool
 	// Star, if non-empty, is the facility slug for a star toggle button next
 	// to the facility name (hidden until starred.js reveals it).
@@ -41,6 +43,61 @@ type WebsiteFacilityArticleOptions struct {
 	// Region shows the facility's region and sector under its name (the map
 	// popups omit it since the location is already visible on the map).
 	Region bool
+	// Single renders the facility name as an h1, for pages showing only this
+	// facility. Otherwise it is an h2 (pages and modals listing facilities
+	// under their own h1). The advisory and schedule group headings are one
+	// level below it, and the group schedule changes two levels below.
+	Single bool
+}
+
+// level returns the heading level for the facility name.
+func (opts WebsiteFacilityArticleOptions) level() int {
+	if opts.Single {
+		return 1
+	}
+	return 2
+}
+
+// facHeading renders its children in an h1-h6 heading (the level is
+// clamped), with an optional class and accessible name.
+func facHeading(level int, class, label string) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		children := templ.GetChildren(ctx)
+		ctx = templ.ClearChildren(ctx)
+		tag := "h" + strconv.Itoa(min(max(level, 1), 6))
+		var b strings.Builder
+		b.WriteString("<")
+		b.WriteString(tag)
+		if class != "" {
+			b.WriteString(` class="`)
+			b.WriteString(html.EscapeString(class))
+			b.WriteString(`"`)
+		}
+		if label != "" {
+			b.WriteString(` aria-label="`)
+			b.WriteString(html.EscapeString(label))
+			b.WriteString(`"`)
+		}
+		b.WriteString(">")
+		if _, err := io.WriteString(w, b.String()); err != nil {
+			return err
+		}
+		if err := children.Render(ctx, w); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, "</"+tag+">")
+		return err
+	})
+}
+
+// facilityAdvisoryLabel returns the accessible name for a notice heading,
+// scoping its short visible label to the facility and optionally the
+// schedule group.
+func facilityAdvisoryLabel(label string, scope ...string) string {
+	for _, s := range scope {
+		label += " – " + s
+	}
+	return label
 }
 
 // facilityErrorItem is one facility whose data couldn't be fully read, with

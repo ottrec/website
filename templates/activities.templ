@@ -2,19 +2,23 @@ package templates
 
 import (
 	"net/url"
+	"strconv"
 
 	"github.com/ottrec/website/internal/asset"
 	"github.com/ottrec/website/static"
 )
 
-templ WebsiteActivitiesPage(params WebsiteParams) {
-	{{ cats, others := buildActivityDirectory(params.Data) }}
+// The /activities directory: every category landing page, the long tail of
+// activities (linked to a schedules search), and every facility by area. All
+// links are server-rendered; static/activities.ts adds the filters.
+templ websiteActivitiesPage(params WebsiteParams, cats []countedCategory, others []string, sectors []facilityListSector) {
+	{{ facCount, dropIn := facilitiesListCounts(sectors) }}
 	@websitePage(websitePageMeta{
 		Base:      params.Base,
 		Path:      "activities",
 		Title:     "Drop-In Activities in Ottawa",
-		Desc:      "Every drop-in recreation activity at City of Ottawa facilities, linking to schedules for each, plus a directory of facilities by area.",
-		BodyClass: "activity-page",
+		Desc:      "All currently offered City of Ottawa drop-in recreation activities, with links to schedules, and a list of facilities by location.",
+		BodyClass: "activity-page activities-page",
 		Nav:       "activities",
 		Updated:   params.Data.Index().Updated(),
 		Breadcrumbs: []websiteBreadcrumb{
@@ -23,52 +27,109 @@ templ WebsiteActivitiesPage(params WebsiteParams) {
 		},
 		CSS: []*asset.Asset{static.FacilityCSS, static.ActivityCSS},
 	}) {
-		<main class="activity-main">
-			<header class="activity-header">
+		<main class="page acts-main">
+			<header class="acts-header">
 				<h1>Drop-In Activities in Ottawa</h1>
 				<p>Browse drop-in recreation at City of Ottawa facilities.</p>
 			</header>
-			<nav class="activities-dir-grid" aria-label="Activities">
-				for _, cat := range cats {
-					<a href={ templ.URL("/schedules/" + cat.Slug) }>
-						<span class="msym activities-dir-ico" data-icon={ cat.Icon } aria-hidden="true"></span>
-						<span class="activities-dir-text">
-							<span class="activities-dir-name">{ cat.Name }</span>
-							if len(cat.Activities) > 0 {
-								<span class="activities-dir-terms">Activities matching { activityQuotedTerms(cat.Activities) }</span>
-							}
-						</span>
-					</a>
-				}
-			</nav>
-			if len(others) > 0 {
-				<h2 class="activities-dir-label">More activities</h2>
-				<ul class="activities-dir-list">
-					for _, name := range others {
-						<li><a href={ templ.URL("/schedules?q=" + url.QueryEscape(name)) }>{ name }</a></li>
-					}
-				</ul>
-			}
-			<section id="facilities">
-				<h2 class="activities-dir-label">Facilities by area</h2>
-				for _, sec := range buildFacilitiesList(params.Data, MapFacilitySlugger(params.Data)) {
-					<section class="facilities-sector">
-						<h3>{ sec.Sector }</h3>
-						<ul class="facilities-list">
-							for _, f := range sec.Facilities {
-								<li>
-									<a href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>{ f.Name }</a>
-									if f.Region != "" {
-										<span class="activity-fac-region">{ f.Region }</span>
+			<div class="acts-split">
+				<div class="acts-left">
+					<div class="section-head">
+						<h2 class="section-title">Featured activities</h2>
+					</div>
+					<nav class="acts-cats" aria-label="Activities">
+						for _, cat := range cats {
+							<a class="acts-cat" href={ templ.URL("/schedules/" + cat.Slug) }>
+								<span class="acts-cat-ico">
+									@svgIcon(cat.SVGIcon)
+								</span>
+								<span class="acts-cat-text">
+									<span class="acts-cat-top">
+										<span class="acts-cat-name">{ cat.Name }</span>
+										<span class="acts-cat-count">{ homeLocations(cat.Facilities) }</span>
+									</span>
+									if len(cat.Activities) > 0 {
+										<span class="acts-cat-terms">Activities matching { activityQuotedTerms(cat.Activities) }</span>
 									}
-								</li>
+								</span>
+							</a>
+						}
+					</nav>
+					if len(others) > 0 {
+						<section class="acts-more" id="more-activities" aria-labelledby="acts-more-title">
+							<div class="section-head acts-more-head">
+								<h2 class="section-title" id="acts-more-title"><span>More activities (<span id="acts-more-n">{ strconv.Itoa(len(others)) }</span>)</span></h2>
+								<label class="search-field acts-search" id="acts-more-search" hidden>
+									@svgIcon("search")
+									<input class="input" type="search" id="acts-more-q" placeholder="Filter activities…" aria-label="Filter more activities" autocomplete="off"/>
+								</label>
+							</div>
+							<div class="card acts-more-card">
+								<ul class="acts-more-list" id="acts-more-list">
+									for _, name := range others {
+										<li><a href={ templ.URL("/schedules?q=" + url.QueryEscape(name)) }>{ name }</a></li>
+									}
+								</ul>
+								<p class="acts-none" id="acts-more-none" hidden></p>
+							</div>
+						</section>
+					}
+				</div>
+				<aside class="card acts-facs" id="facilities" aria-labelledby="acts-facs-title">
+					<div class="acts-facs-head">
+						<div class="acts-facs-top">
+							<h2 id="acts-facs-title">Facilities by area <span class="acts-facs-n">(<span id="acts-facs-n">{ strconv.Itoa(facCount) }</span>)</span></h2>
+							<div class="segmented" id="acts-dropin" role="group" aria-label="Facilities shown" hidden>
+								<button type="button" aria-pressed="true" data-dropin="">All</button>
+								<button type="button" aria-pressed="false" data-dropin="1" title={ strconv.Itoa(dropIn) + " facilities with drop-in schedules" }>Drop-in</button>
+							</div>
+						</div>
+						<label class="search-field acts-search" id="acts-facs-search" hidden>
+							@svgIcon("search")
+							<input class="input" type="search" id="acts-facs-q" placeholder="Filter by facility or neighbourhood…" aria-label="Filter facilities" autocomplete="off"/>
+						</label>
+						<div class="acts-sectors" id="acts-sectors" role="group" aria-label="Area" hidden>
+							<button type="button" class="pill" aria-pressed="true" data-sector="">All</button>
+							<button type="button" class="pill" aria-pressed="false" data-sector="*" hidden>
+								@svgIcon("star-filled")
+								Starred
+							</button>
+							for _, sec := range sectors {
+								<button type="button" class="pill" aria-pressed="false" data-sector={ sec.Sector }>{ sec.Sector }</button>
 							}
-						</ul>
-					</section>
-				}
-			</section>
+						</div>
+					</div>
+					<div class="acts-facs-body" id="acts-facs-body">
+						for _, sec := range sectors {
+							<section class="acts-sector" data-sector={ sec.Sector }>
+								<h3><span>{ sec.Sector }</span> <span class="acts-sector-n">{ strconv.Itoa(len(sec.Facilities)) }</span></h3>
+								<ul>
+									for _, f := range sec.Facilities {
+										<li
+											class={ "acts-fac", templ.KV("acts-fac-inactive", !f.DropIn) }
+											data-fac={ f.Slug }
+											if f.DropIn {
+												data-dropin
+											}
+										>
+											@facStar(f.Slug)
+											<a href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>{ f.Name }</a>
+											if f.Region != "" {
+												<span class="acts-fac-region">{ f.Region }</span>
+											}
+										</li>
+									}
+								</ul>
+							</section>
+						}
+						<p class="acts-none" id="acts-facs-none" hidden></p>
+					</div>
+				</aside>
+			</div>
 		</main>
 		@websiteFooter()
+		<script src={ static.Path(static.StarredJS) }></script>
 		<script src={ static.Path(static.FacilityModalJS) }></script>
+		<script src={ static.Path(static.ActivitiesJS) }></script>
 	}
 }

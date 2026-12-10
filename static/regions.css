@@ -6,9 +6,7 @@
 .regions-page {
 	main {
 		/* wider than the article column so the map can use the full width */
-		max-width: 60rem;
-		margin: 0 auto;
-		padding: 1rem 1rem 3rem;
+		max-width: calc(60rem + 2 * var(--page-pad-x));
 	}
 
 	/* center the prose column; the map (and table) span the wider main */
@@ -22,9 +20,9 @@
 	width: 100%;
 	height: clamp(400px, 70vh, 660px);
 	margin: 1rem 0 .5rem;
-	border: 1px solid var(--fxki-ui-3);
-	border-radius: .4rem;
-	background: var(--fxki-bg-2);
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+	background: var(--bg-shelf);
 	overflow: hidden;
 
 	.region-noscript {
@@ -34,7 +32,7 @@
 		height: 100%;
 		padding: 2rem;
 		text-align: center;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 	}
 
 	/* marker is positioned by Leaflet, so center on the span */
@@ -51,40 +49,39 @@
 			white-space: nowrap;
 			pointer-events: none;
 			text-shadow:
-				-1px -1px 0 var(--fxki-bg), 1px -1px 0 var(--fxki-bg),
-				-1px 1px 0 var(--fxki-bg), 1px 1px 0 var(--fxki-bg);
+				-1px -1px 0 var(--background), 1px -1px 0 var(--background),
+				-1px 1px 0 var(--background), 1px 1px 0 var(--background);
 		}
 	}
 	.region-label span {
 		font-size: .72rem;
-		color: var(--fxki-tx);
+		color: var(--foreground);
 	}
 	.region-label-minor span {
 		font-size: .72rem;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 		display: none;
 	}
 	&.zoomed .region-label-minor span {
 		display: inline;
 	}
 	.sector-label span {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.05rem;
+		font-size: .95rem;
 		font-weight: 600;
-		letter-spacing: .03em;
+		letter-spacing: .06em;
 		text-transform: uppercase;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 	}
 
-	/* the shared flexoki restyling (container, attribution, tooltips) comes
-	 * from leaflet-theme.css; only the layers control is specific to here */
-	.leaflet-container {
+	/* the shared restyling (container, attribution, tooltips) comes from
+	 * leaflet-theme.css; only the layers control is specific to here */
+	&.leaflet-container {
 		.leaflet-control-layers {
-			background: var(--fxki-bg);
-			color: var(--fxki-tx);
-			border: 1px solid var(--fxki-ui-3);
-			border-radius: .3rem;
-			box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+			background: var(--card);
+			color: var(--foreground);
+			border: 1px solid var(--border-card);
+			border-radius: var(--r-card);
+			box-shadow: var(--shadow-pop);
 		}
 		.leaflet-control-layers-expanded {
 			padding: .4rem .6rem;
@@ -103,8 +100,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 1rem;
-	font-size: .8rem;
-	color: var(--fxki-tx-2);
+	font-size: .78125rem;
+	color: var(--muted-foreground);
 
 	.region-key {
 		display: inline-flex;
@@ -124,14 +121,14 @@
 		}
 		&.region-key-line::before {
 			width: 1rem;
-			border-top: 2px dashed light-dark(#1c1b1a, #cecdc3);
+			border-top: 2px dashed var(--foreground);
 			opacity: .7;
 		}
 		&.region-key-dot::before {
 			width: .5rem;
 			height: .5rem;
 			border-radius: 50%;
-			background: #1a4f8c;
+			background: var(--primary);
 		}
 	}
 }
@@ -160,7 +157,7 @@
 	margin-top: .15rem;
 }
 .regions-page .region-weight-margin {
-	color: var(--fxki-tx-2);
+	color: var(--muted-foreground);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }

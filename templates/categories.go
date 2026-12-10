@@ -9,16 +9,18 @@ import (
 
 // ScheduleCategory defines a predefined activity category, shared by the
 // schedules category pages, the map and today filter pills, and the activities
-// directory. Slug/Name/Description/Icon describe the /schedules/{Slug} landing
-// page (Icon is a Material Symbols name mapped to a glyph in home.css; the
-// glyph must be included in static/fonts.go). Activities holds the activity
-// terms, matched by the category pages as ottrecql fuzzy names and by
-// [activityCategoryMask] as plain substrings of the normalized activity name.
+// directory. Slug/Name/Description/SVGIcon describe the /schedules/{Slug}
+// landing page. SVGIcon is the stroke icon name (static/icons) shown with the
+// category, and Icon is the equivalent Material Symbols name (it must be in
+// subsetIcons in static/static.go). Activities holds the activity terms, matched by the
+// category pages as ottrecql fuzzy names and by [activityCategoryMask] as plain
+// substrings of the normalized activity name.
 type ScheduleCategory struct {
 	Slug        string
 	Name        string
 	Description string
 	Icon        string
+	SVGIcon     string
 	Activities  []string
 }
 
@@ -26,17 +28,17 @@ type ScheduleCategory struct {
 // activity can be in multiple categories, and ones matching none fall into the
 // implicit [categoryOther].
 var ScheduleCategories = []ScheduleCategory{
-	{"swimming", "Swimming", "All swims, including public, lane, and wave swims.", "pool", []string{"swim"}},
-	{"lane-swim", "Lane Swim", "Lane swims.", "pool", []string{"lane swim"}},
-	{"aquafit", "Aquafit", "Aquafit and aqua lite.", "water", []string{"aqua"}},
-	{"skating", "Skating", "Public, adult, family, senior, and figure skating.", "ice_skating", []string{"skat"}},
-	{"hockey", "Hockey", "Hockey, shinny, stick and puck, and ringette.", "sports_hockey", []string{"hockey", "shinny", "puck", "ringette"}},
-	{"badminton", "Badminton", "Badminton.", "badminton", []string{"badminton"}},
-	{"basketball", "Basketball", "Basketball.", "sports_basketball", []string{"basketball"}},
-	{"volleyball", "Volleyball", "Volleyball.", "sports_volleyball", []string{"volleyball"}},
-	{"pickleball", "Pickleball", "Pickleball.", "pickleball", []string{"pickleball"}},
-	{"squash", "Squash", "Squash.", "sports_tennis", []string{"squash"}},
-	{"racquetball", "Racquetball", "Racquetball.", "sports_tennis", []string{"racquetball"}},
+	{"swimming", "Swimming", "All swims, including public, lane, and wave swims.", "pool", "swimming", []string{"swim"}},
+	{"lane-swim", "Lane Swim", "Lane swims.", "pool", "lane-swim", []string{"lane swim"}},
+	{"aquafit", "Aquafit", "Aquafit and aqua lite.", "water", "aquafit", []string{"aqua"}},
+	{"skating", "Skating", "Public, adult, family, senior, and figure skating.", "ice_skating", "skating", []string{"skat"}},
+	{"hockey", "Hockey", "Hockey, shinny, stick and puck, and ringette.", "sports_hockey", "hockey", []string{"hockey", "shinny", "puck", "ringette"}},
+	{"badminton", "Badminton", "Badminton.", "badminton", "badminton", []string{"badminton"}},
+	{"basketball", "Basketball", "Basketball.", "sports_basketball", "basketball", []string{"basketball"}},
+	{"volleyball", "Volleyball", "Volleyball.", "sports_volleyball", "volleyball", []string{"volleyball"}},
+	{"pickleball", "Pickleball", "Pickleball.", "pickleball", "pickleball", []string{"pickleball"}},
+	{"squash", "Squash", "Squash.", "sports_tennis", "squash", []string{"squash"}},
+	{"racquetball", "Racquetball", "Racquetball.", "sports_tennis", "racquetball", []string{"racquetball"}},
 }
 
 // categoryOther is the display name of the implicit category for activities

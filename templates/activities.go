@@ -1,7 +1,10 @@
 package templates
 
 import (
+	"net/http"
 	"slices"
+
+	"github.com/a-h/templ"
 
 	"github.com/ottrec/website/pkg/ottrecidx"
 	"github.com/ottrec/website/pkg/ottregions"
@@ -32,6 +35,17 @@ func buildActivityDirectory(data ottrecidx.DataRef) (cats []ScheduleCategory, ot
 	}
 	slices.Sort(others)
 	return ScheduleCategories, others
+}
+
+// WebsiteActivitiesPage renders the /activities directory.
+func WebsiteActivitiesPage(params WebsiteParams) (templ.Component, int, error) {
+	cats, err := buildCategoryCounts(params.Data)
+	if err != nil {
+		return nil, 0, err
+	}
+	_, others := buildActivityDirectory(params.Data)
+	sectors := buildFacilitiesList(params.Data, MapFacilitySlugger(params.Data))
+	return websiteActivitiesPage(params, cats, others, sectors), http.StatusOK, nil
 }
 
 // activityPeriods contains the time-of-day periods (inclusive start, exclusive

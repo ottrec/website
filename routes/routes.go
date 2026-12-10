@@ -58,22 +58,30 @@ func reqScheme(r *http.Request) string {
 
 const sitemapNS xmlwriter.NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
-// sitemapXML renders a sitemap for the provided urls with the specified last
-// modification date.
-func sitemapXML(lastmod string, urls []string) ([]byte, error) {
+// sitemapEntry is a sitemap url with its last modification date (YYYY-MM-DD,
+// or empty to omit it).
+type sitemapEntry struct {
+	Loc     string
+	LastMod string
+}
+
+// sitemapEntriesXML renders a sitemap for the provided entries.
+func sitemapEntriesXML(entries []sitemapEntry) ([]byte, error) {
 	var b bytes.Buffer
 	x := xmlwriter.New(&b)
 	x.Indent("\t")
 	x.DefaultProcInst()
 	x.Start(sitemapNS, "urlset", sitemapNS.Bind(""))
-	for _, u := range urls {
+	for _, e := range entries {
 		x.Start(nil, "url")
 		x.Start(nil, "loc")
-		x.Text(false, u)
+		x.Text(false, e.Loc)
 		x.End(false)
-		x.Start(nil, "lastmod")
-		x.Text(false, lastmod)
-		x.End(false)
+		if e.LastMod != "" {
+			x.Start(nil, "lastmod")
+			x.Text(false, e.LastMod)
+			x.End(false)
+		}
 		x.End(false)
 	}
 	x.End(false)

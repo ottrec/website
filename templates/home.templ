@@ -1,0 +1,192 @@
+package templates
+
+import (
+	"github.com/ottrec/website/internal/asset"
+	"github.com/ottrec/website/static"
+	"strconv"
+)
+
+// websiteHomePage renders the homepage; see [WebsiteHomePage].
+templ websiteHomePage(params WebsiteHomeParams, sum *homeSummary) {
+	@websitePage(websitePageMeta{
+		Base:      params.Base,
+		Title:     "Ottawa Recreation Schedules",
+		Desc:      "Find drop-in swimming, skating, aquafit, hockey, pickleball, group fitness, and more at City of Ottawa recreation facilities. All schedules in one place, facilities on a map, and filterable upcoming sessions including information about cancellations, updated daily.",
+		BodyClass: "home-page",
+		Updated:   params.Data.Index().Updated(),
+		CSS:       []*asset.Asset{static.HomeCSS},
+	}) {
+		<main>
+			<header class="home-hero shelf">
+				<div class="page">
+					<h1>Every Ottawa drop-in schedule, in one place.</h1>
+					<p class="home-lede">Find drop-in activities across all <span class="tabular-nums">{ strconv.Itoa(sum.Facilities) }</span> City of Ottawa facilities, refreshed twice daily.</p>
+					<form class="home-search" id="home-search" action="/today" method="get" role="search">
+						<label class="search-field home-search-field">
+							@svgIcon("search")
+							<input class="input" type="search" name="f-q" id="home-search-input" placeholder="Search swimming, skating, pickleball, or a recreation facility…" aria-label="Search Ottawa drop-in activities or facilities" autocomplete="off" spellcheck="false"/>
+						</label>
+						<div class="home-search-pop" id="home-search-pop" hidden></div>
+					</form>
+					<nav class="home-chips pill-row" aria-label="Activity categories">
+						for _, cat := range sum.Categories {
+							<a class="pill" href={ templ.URL("/schedules/" + cat.Slug) }>{ cat.Name }</a>
+						}
+						<a class="pill home-chip-all" href="/activities">All { strconv.Itoa(sum.Activities()) } activities →</a>
+					</nav>
+				</div>
+			</header>
+			<div class="page home-body">
+				<section aria-labelledby="home-explore">
+					<div class="section-head">
+						<h2 class="section-title" id="home-explore">Explore schedules</h2>
+					</div>
+					<nav class="home-tools" aria-label="Browse">
+						<a class="home-tool home-tool-primary" href="/today">
+							<span class="home-tool-top">
+								<span class="home-tool-title">
+									@svgIcon("calendar")
+									This week
+								</span>
+								@svgIcon("arrow-right", "home-tool-arrow")
+							</span>
+							<span class="home-tool-desc">Quickly see and filter drop-in sessions over the next 7 days, day by day, with cancellations and notices.</span>
+							<span class="home-tool-meta tabular-nums">{ homeThousands(sum.WeekSessions) } sessions this week</span>
+						</a>
+						<a class="home-tool" href="/map">
+							<span class="home-tool-top">
+								<span class="home-tool-title">
+									@svgIcon("map-pin")
+									Interactive map
+								</span>
+								@svgIcon("arrow-right", "home-tool-arrow")
+							</span>
+							<span class="home-tool-desc">Find every facility on a map, filterable by activity, weekday, and time.</span>
+							<span class="home-tool-meta tabular-nums">{ strconv.Itoa(sum.Facilities) } total facilities, { strconv.Itoa(sum.ActiveFacilities) } with activities</span>
+						</a>
+						<a class="home-tool" href="/schedules">
+							<span class="home-tool-top">
+								<span class="home-tool-title">
+									@svgIcon("table")
+									All schedules
+								</span>
+								@svgIcon("arrow-right", "home-tool-arrow")
+							</span>
+							<span class="home-tool-desc">See every facility’s full weekly drop-in schedule on a single page.</span>
+							<span class="home-tool-meta">Full weekly tables &amp; special hours</span>
+						</a>
+					</nav>
+				</section>
+				<section class="home-browse" aria-labelledby="home-browse">
+					<div class="section-head">
+						<h2 class="section-title" id="home-browse">Browse by activity</h2>
+						<a class="section-link" href="/about/ottrecql">Advanced search →</a>
+					</div>
+					<nav class="home-cats" aria-label="Activities">
+						for _, cat := range sum.Categories {
+							<a class="home-cat" href={ templ.URL("/schedules/" + cat.Slug) }>
+								<span class="home-cat-ico">
+									@svgIcon(cat.SVGIcon)
+								</span>
+								<span class="home-cat-text">
+									<span class="home-cat-name">{ cat.Name }</span>
+									<span class="home-cat-count tabular-nums">{ homeLocations(cat.Facilities) }</span>
+								</span>
+							</a>
+						}
+						<a class="home-cat home-cat-more" href="/activities">
+							<span class="home-cat-ico">
+								@svgIcon("grid")
+							</span>
+							<span class="home-cat-text">
+								<span class="home-cat-name">More activities…</span>
+								<span class="home-cat-count tabular-nums">{ strconv.Itoa(sum.OtherActivities) } other activities &amp; facilities</span>
+							</span>
+						</a>
+					</nav>
+				</section>
+				<div class="home-lower">
+					// TODO(patrick): rewrite the "Why ottrec.ca" copy
+					<section class="card home-card home-why" aria-labelledby="home-why">
+						<h2 class="home-card-title" id="home-why">Why ottrec.ca?</h2>
+						<p>ottrec.ca collects all City of Ottawa drop-in recreation schedules into a single easy-to-use, searchable website, with up-to-date and accurate information.</p>
+						<ul class="home-why-list">
+							<li>
+								@svgIcon("list")
+								<span><strong>Unique functionality.</strong> Unlike ottawa.ca, you can compare all schedules on one skimmable page, see <a href="/today">upcoming activities</a> across multiple facilities chronologically including cancellations and notices, search across all facilities at once, see an always up-to-date list or map of locations offering a specific <a href="/activities">activity</a>, bookmark your favourite locations, or build custom filtered views with <a href="/about/ottrecql">advanced search</a>.</span>
+							</li>
+							<li>
+								@svgIcon("list")
+								<span><strong>High-quality data.</strong> Unlike other sites, the data on ottrec.ca is carefully curated, and special hours and cancellations are always visible. Every day, I also audit the data using both automatic and manual checks, and frequently catch typos and mistakes in the city's schedules, which I personally report to them.</span>
+							</li>
+							<li>
+								@svgIcon("code")
+								<span><strong>Carefully designed.</strong> I wrote the scraper (which is the thing which turns the handwritten schedules into something searchable) entirely by hand, with no AI involvment, and designed it to be extremely robust and to never misinterpret data silently. I have past experience building similar sites like one for <a href="https://arc.qu.pgaskin.net/swim">Queen's University ARC swim schedules</a>. While I used AI to help build parts of the website, I spent many days carefully designing features and reviewing code.</span>
+							</li>
+							<li>
+								@svgIcon("check-circle")
+								<span><strong>First of its kind.</strong> ottrec.ca was the first site to automatically parse City of Ottawa schedules at this level of completeness, including special hours, holiday schedules, and schedule date ranges, and to never silently miss data. It continues to be the only site built to this level of quality.</span>
+							</li>
+							<li>
+								@svgIcon("database")
+								<span><strong>Open data.</strong> I have made the schedule data available in a machine-readable form <a href="https://data.ottrec.ca">data.ottrec.ca</a>, and it powers many other Ottawa recreation tools and websites. I worked with the City of Ottawa while developing it to ensure the scraper works reliably.</span>
+							</li>
+							<li>
+								@svgIcon("heart")
+								<span><strong>Made by residents, for residents.</strong> I've lived in Ottawa for years, and created the initial version of this dataset for my own needs, then turned it into a website after hearing from other people who had similar frustrations with finding activities on the city website. I use it daily, and care deeply about quality and relevance.</span>
+							</li>
+						</ul>
+					</section>
+					<div class="home-side">
+						<section class="card home-card" aria-labelledby="home-news">
+							<div class="home-card-head">
+								<h2 class="home-card-title" id="home-news">What's new</h2>
+								<span class="home-card-note">Recent updates</span>
+							</div>
+							@homeNewsList(homeNews[:min(homeNewsShown, len(homeNews))])
+							if len(homeNews) > homeNewsShown {
+								<details class="home-news-more">
+									<summary class="panel-btn">
+										<span class="home-news-show">Show { strconv.Itoa(len(homeNews) - homeNewsShown) } earlier updates</span>
+										<span class="home-news-hide">Hide earlier updates</span>
+									</summary>
+									@homeNewsList(homeNews[homeNewsShown:])
+								</details>
+							}
+						</section>
+						<section class="card home-card" aria-labelledby="home-other">
+							<h2 class="home-card-title" id="home-other">More stuff</h2>
+							<ul class="home-other">
+								<li><a href="https://data.ottrec.ca">dataset</a>: use the schedule data to build something yourself</li>
+								<li><a href="/about/ottrecql">ottrecql</a>: make your filtered schedule page with only the facilities, activities, and times you care about</li>
+								if page, ok := AboutContentBySlug("regions"); ok {
+									<li><a href="/about/regions">{ page.HomeLabel }</a>: { page.HomeBlurb }</li>
+								}
+								if page, ok := AboutContentBySlug("data-quality"); ok {
+									<li><a href="/about/data-quality">{ page.HomeLabel }</a>: { page.HomeBlurb }</li>
+								}
+							</ul>
+						</section>
+						@websiteHomeExtra()
+					</div>
+				</div>
+			</div>
+		</main>
+		@websiteFooter()
+		@templ.JSONScript("home-search-data", sum.Search)
+		<script src={ static.Path(static.HomeJS) } defer></script>
+	}
+}
+
+templ homeNewsList(items []homeNewsItem) {
+	<ul class="home-news">
+		for _, n := range items {
+			<li>
+				<time datetime={ n.ISO }>{ n.Date }</time>
+				<p>
+					@n.Body
+				</p>
+			</li>
+		}
+	</ul>
+}

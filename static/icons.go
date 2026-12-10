@@ -24,8 +24,8 @@ import (
 // codepoints; the smallest is used consistently for both the subset and the
 // emitted glyphs, so they always agree.
 
-// Icon returns the glyph for a Material Symbols icon, for use as element text
-// (with a glyph base class like .material-symbols-outlined). It panics if the
+// Icon returns the glyph for a Material Symbols icon, for use as the text of
+// an element with the .msym glyph base class (website.css). It panics if the
 // icon is not in subsetIcons.
 func Icon(name string) string {
 	r, err := iconRune(name)
@@ -71,7 +71,7 @@ var cssIconRef = regexp.MustCompile(`icon\(([a-z0-9_]+)\)`)
 // the icon's codepoint. Unknown or non-subset names are a compile error.
 func expandCSSIcons(data []byte) ([]byte, error) {
 	var rerr error
-	out := cssIconRef.ReplaceAllFunc(data, func(m []byte) []byte {
+	out := replaceOutsideCSSComments(data, cssIconRef, func(m []byte) []byte {
 		name := string(m[len("icon(") : len(m)-1])
 		r, err := iconRune(name)
 		if err != nil {

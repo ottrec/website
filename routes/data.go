@@ -36,10 +36,18 @@ import (
 
 type DataConfig struct {
 	Cache *ottrecdata.Cache
-	// HeadHTML is raw HTML injected at the bottom of <head> on the homepage
-	// (notably, not the ottrecexph-rendered preview).
+	// HeadHTML is raw HTML injected at the bottom of <head> on the homepage,
+	// docs, and history pages (notably, not the ottrecexph-rendered preview or
+	// error pages).
 	HeadHTML string
 }
+
+// dataBase is the data site's canonical root.
+const dataBase = "https://data.ottrec.ca/"
+
+// dataMaxHistoricalVersions is the number of versions listed on the history
+// page.
+const dataMaxHistoricalVersions = 50
 
 func Data(cfg DataConfig) (http.Handler, error) {
 	if cfg.Cache == nil {
@@ -51,9 +59,38 @@ func Data(cfg DataConfig) (http.Handler, error) {
 
 	// TODO: visual low-level historical diff? maybe this should be a separate service?
 
-	mux.Handle("/{$}", &dataHomeHandler{
-		Cache:                 cfg.Cache,
-		MaxHistoricalVersions: 50,
+	mux.Handle("/{$}", &dataPageHandler{
+		Cache:    cfg.Cache,
+		Versions: 1,
+		Page: func(versions []ottrecdata.DataVersion) templ.Component {
+			return templates.DataHome(templates.DataParams{
+				Base:   dataBase,
+				Latest: versions[0],
+			}, dataMaxHistoricalVersions)
+		},
+	})
+	mux.Handle("/docs", &dataPageHandler{
+		Cache:    cfg.Cache,
+		Versions: 1,
+		Page: func(versions []ottrecdata.DataVersion) templ.Component {
+			return templates.DataDocs(templates.DataParams{
+				Base:   dataBase,
+				Latest: versions[0],
+			})
+		},
+	})
+	mux.Handle("/history", &dataPageHandler{
+		Cache:    cfg.Cache,
+		Versions: dataMaxHistoricalVersions,
+		Page: func(versions []ottrecdata.DataVersion) templ.Component {
+			return templates.DataHistory(templates.DataHistoryParams{
+				DataParams: templates.DataParams{
+					Base:   dataBase,
+					Latest: versions[0],
+				},
+				Versions: versions,
+			})
+		},
 	})
 	mux.Handle("/preview", &dataPreviewHandler{
 		Cache:          cfg.Cache,
@@ -74,6 +111,18 @@ func Data(cfg DataConfig) (http.Handler, error) {
 	})
 	mux.Handle("/static/", static.Handler(static.Data))
 	mux.Handle("GET /favicon.ico", static.Handler(static.Data))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt", "/sitemap.xml", "/favicon.ico":
+			// other methods on the GET-only routes above, which would otherwise
+			// match this pattern instead of getting the mux's 405
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Add("Vary", "Accept-Encoding")
+		templates.RenderError(w, r, templates.DataErrorPage, "Not Found", "We couldn't find the page you're looking for.", http.StatusNotFound)
+	})
 
 	// so if they panic, they panic early
 	dataExportSchemaCSV()
@@ -82,13 +131,15 @@ func Data(cfg DataConfig) (http.Handler, error) {
 	return commonMiddleware(mux), nil
 }
 
-type dataHomeHandler struct {
-	Host                  string
-	Cache                 *ottrecdata.Cache
-	MaxHistoricalVersions int
+// dataPageHandler serves a data site page rendered from the most recent
+// versions.
+type dataPageHandler struct {
+	Cache    *ottrecdata.Cache
+	Versions int                                                     // number of versions to pass to Page (at least 1)
+	Page     func(versions []ottrecdata.DataVersion) templ.Component // versions is non-empty, most recent first
 }
 
-func (h *dataHomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h *dataPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Vary", "Accept-Encoding")
 	w.Header().Set("Cache-Control", "public, no-cache")
 
@@ -106,24 +157,20 @@ func (h *dataHomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := templates.Render(w, r, templates.DataErrorPage, latest, func() (c templ.Component, status int, err error) {
-		versions := slices.Collect(iterLimit(h.Cache.DataVersions(r.Context())(&err), h.MaxHistoricalVersions))
+		versions := slices.Collect(iterLimit(h.Cache.DataVersions(r.Context())(&err), max(h.Versions, 1)))
 		if err != nil {
 			return nil, http.StatusInternalServerError, fmt.Errorf("get data versions: %w", err)
 		}
 		if len(versions) == 0 {
 			return nil, http.StatusServiceUnavailable, fmt.Errorf("data not available, try again later")
 		}
-		return templates.DataHome(templates.DataHomeParams{
-			Canonical: "https://data.ottrec.ca/",
-			Latest:    versions[0],
-			Versions:  versions,
-		}), http.StatusOK, nil
+		return h.Page(versions), http.StatusOK, nil
 	}); err != nil {
 		slog.Error("data: failed to render page", "url", r.URL.String(), "error", err)
 	}
 }
 
-func (h *dataHomeHandler) serveError(w http.ResponseWriter, message string, code int) {
+func (h *dataPageHandler) serveError(w http.ResponseWriter, message string, code int) {
 	d := w.Header()
 	d.Set("Content-Length", strconv.Itoa(len(message)+1))
 	d.Set("Content-Type", "text/plain; charset=utf-8")
@@ -166,8 +213,9 @@ func (h *dataSitemapHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	buf, err := sitemapXML(updated.In(ottrecidx.TZ).Format("2006-01-02"), []string{
-		"https://data.ottrec.ca/",
+	buf, err := sitemapEntriesXML([]sitemapEntry{
+		{Loc: dataBase, LastMod: updated.In(ottrecidx.TZ).Format("2006-01-02")},
+		{Loc: dataBase + "docs", LastMod: templates.DataDocsLastModified},
 	})
 	if err != nil {
 		slog.Error("data: failed to render sitemap", "error", err)
@@ -408,12 +456,12 @@ func (h *dataPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.Start(nil, "style")
 			x.Raw([]byte("/*<![CDATA[*/" +
 				".preview-nav{display:flex;justify-content:space-between;align-items:center;" +
-				"padding:.5rem 1rem;background:light-dark(#fff,#111418);" +
-				"border-bottom:1px solid light-dark(#dce2ee,#25303a);position:sticky;top:0;z-index:10}" +
-				".preview-filter{padding:.3rem 1rem;background:light-dark(#f2f5fa,#1a1e2a);" +
-				"border-bottom:1px solid light-dark(#dce2ee,#25303a);font-size:.8em;" +
-				"color:light-dark(#5c6880,#7888a4)}" +
-				".preview-filter code{font-family:monospace;color:light-dark(#18181c,#d8dce8)}" +
+				"padding:.5rem 1rem;background:var(--bg-2);" +
+				"border-bottom:1px solid var(--ui-2);position:sticky;top:0;z-index:10}" +
+				".preview-filter{padding:.3rem 1rem;background:var(--bg-3);" +
+				"border-bottom:1px solid var(--ui-2);font-size:.8em;" +
+				"color:var(--tx-2)}" +
+				".preview-filter code{color:var(--tx)}" +
 				"/*]]>*/",
 			))
 			x.End(false)

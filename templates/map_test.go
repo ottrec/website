@@ -104,3 +104,31 @@ func TestMaskSetRangeAccumulates(t *testing.T) {
 		t.Errorf("accumulated mask = %v, want %v", m, want)
 	}
 }
+
+func TestMapSlotShortLabel(t *testing.T) {
+	want := []string{"12–6am", "6–9am", "9–11am", "11am–1pm", "1–4pm", "4–6pm", "6–9pm", "9pm–12am"}
+	for i, slot := range mapSlots {
+		if got := mapSlotShortLabel(slot); got != want[i] {
+			t.Errorf("mapSlotShortLabel(%v) = %q, want %q", slot, got, want[i])
+		}
+	}
+	if got, want := mapSlotShortLabel([2]int{hm(9, 30), hm(10, 0)}), "9:30–10am"; got != want {
+		t.Errorf("mapSlotShortLabel(9:30-10:00) = %q, want %q", got, want)
+	}
+}
+
+func TestMapStreetAddress(t *testing.T) {
+	for addr, want := range map[string]string{
+		"1560 Heatherington Road, Ottawa ON K1V 9P5, Canada":  "1560 Heatherington Road",
+		"5717 Rockdale Road, Vars, Ottawa ON K0A 3H0, Canada": "5717 Rockdale Road, Vars",
+		"1448 Meadow Drive, Greely ON K4P 1B1, Canada":        "1448 Meadow Drive",
+		"100 Thornwood Road, Ottawa ON k1k3c9, Canada":        "100 Thornwood Road",
+		"3380 D'Aoust Avenue, Ottawa ON K1T 1R5":              "3380 D'Aoust Avenue",
+		"Ottawa ON K1T 1R5, Canada":                           "Ottawa ON K1T 1R5",
+		"":                                                    "",
+	} {
+		if got := mapStreetAddress(addr); got != want {
+			t.Errorf("mapStreetAddress(%q) = %q, want %q", addr, got, want)
+		}
+	}
+}

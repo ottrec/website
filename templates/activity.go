@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -93,93 +95,160 @@ type WebsiteActivityParams struct {
 	Links    []ActivityLink
 }
 
-// activityNotice is one compact notice chip under a today-widget session,
-// mirroring the caveats from [todaySessionWarnings]/[todaySessionReservation]
-// but condensed. Chips with Href link out (holiday/see-schedule); the rest are
-// buttons that open the same /api/{changes,errors,reservations} modal as /today.
-type activityNotice struct {
-	Label string // short chip text, e.g. "schedule changes"
-	Kind  string // severity class: "alert", "warn", "info", "good"
-	Icon  string // "warn" (triangle) or "info"
-	Warn  string // data-warn value ("changes"/"errors"/"reservations"); "" if Href
-	Href  string // external source link; "" for modal chips
-	Slug  string
-	Group string // schedule group key (see [ScheduleGroupKey])
+// activityVenues names a category's facilities where a more specific word
+// than "facility" fits (singular, plural), keyed by category slug.
+var activityVenues = map[string][2]string{
+	"swimming":  {"pool", "pools"},
+	"lane-swim": {"pool", "pools"},
+	"aquafit":   {"pool", "pools"},
+	"skating":   {"rink", "rinks"},
+	"hockey":    {"rink", "rinks"},
 }
 
-// activitySessionNotices condenses a session's warnings/reservation into compact
-// chips, following the same precedence as [todaySessionWarnings].
-func activitySessionNotices(s todaySession) []activityNotice {
-	var ns []activityNotice
-	modal := func(label, kind, icon string) activityNotice {
-		return activityNotice{Label: label, Kind: kind, Icon: icon, Warn: "changes", Slug: s.Slug, Group: s.GroupKey}
+// activityVenue returns the word for a category's facilities (singular,
+// plural), and whether it is more specific than "facility".
+func activityVenue(slug string) (one, many string, specific bool) {
+	if v, ok := activityVenues[slug]; ok {
+		return v[0], v[1], true
 	}
-	if s.EnrichedAdded {
-		label := "added"
-		if s.EnrichedAddedUncertain {
-			label = "added?"
-		}
-		ns = append(ns, modal(label, "good", "info"))
-	}
-	if s.EnrichedTimeChanged {
-		ns = append(ns, modal("time changed", "good", "info"))
-	}
-	if s.EnrichedSeeSchedule {
-		if s.SourceURL != "" {
-			ns = append(ns, activityNotice{Label: "holiday schedule", Kind: "alert", Icon: "warn", Href: s.SourceURL})
-		} else {
-			ns = append(ns, modal("holiday schedule", "alert", "warn"))
-		}
-	} else if s.Holiday {
-		n := activityNotice{Label: "holiday hours", Kind: "alert", Icon: "warn"}
-		if s.SourceURL != "" {
-			n.Href = s.SourceURL
-		}
-		ns = append(ns, n)
-	}
-	switch {
-	case s.EnrichedCancelled:
-		ns = append(ns, modal("cancelled", "alert", "warn"))
-	case s.EnrichedScopeCancelled:
-		ns = append(ns, modal("may be cancelled", "alert", "warn"))
-	case s.Changes:
-		ns = append(ns, modal("schedule changes", "warn", "warn"))
-	case s.EnrichedNotice:
-		ns = append(ns, modal("notice", "info", "info"))
-	}
-	if s.Incomplete {
-		n := modal("may be incomplete", "info", "info")
-		n.Warn = "errors"
-		ns = append(ns, n)
-	}
-	if s.Reservations {
-		label := "reservation?"
-		if s.ResvDefinite {
-			label = "reserve"
-		}
-		n := modal(label, "info", "info")
-		n.Warn = "reservations"
-		ns = append(ns, n)
-	}
-	return ns
+	return "facility", "facilities", false
 }
 
-// activityTodaySessionCount totals the sessions in a today-widget day.
-func activityTodaySessionCount(d todayFeedDay) int {
-	n := 0
-	for _, hr := range d.Hours {
-		n += len(hr.Sessions)
-	}
-	return n
+// activityChangesShown is the number of cancellations and of notices shown
+// before their expand buttons (with JS).
+const activityChangesShown = 6
+
+// activityView is the server-rendered state of a category landing page.
+type activityView struct {
+	Params    WebsiteActivityParams
+	Sectors   []activityLandingSector
+	Names     []string // normalized activity names included, most common first
+	FacCount  int
+	Map       []activityMapFacility
+	Cancels   []activityChangeItem
+	Notices   []activityChangeItem
+	Errors    []facilityErrorItem
+	Desc      string
+	Updated   time.Time
+	TodayHref string // /today scoped to the category
+	MapHref   string
+	AllHref   string
+
+	// today card
+	HasToday bool
+	Today    todayFeedDay
+	Rows     []todayViewRow // today's sessions; Idx indexes the island's only day
+	Island   todayIsland    // today's sessions only
+	Src      map[string]string
+	Next     todayFeedDay // the next day with sessions when today has none
+	HasNext  bool
+
+	// facility word: "pool"/"pools", "rink"/"rinks", or "facility"/"facilities"
+	VenueOne, VenueMany string
+	VenueSpecific       bool
 }
 
-// activitySessionCountLabel labels a session count for the today widget's
-// filter banner.
-func activitySessionCountLabel(n int) string {
-	if n == 1 {
-		return "1 session"
+// buildActivityView builds the category landing page.
+func buildActivityView(params WebsiteActivityParams) activityView {
+	now := timeNow()
+	v := activityView{Params: params, Updated: params.Data.Index().Updated()}
+	v.Sectors, v.Names = buildActivityLanding(params.Filtered, MapFacilitySlugger(params.Data), now)
+	v.FacCount = activityFacilityCount(v.Sectors)
+	v.Map = buildActivityMap(params.Filtered, MapFacilitySlugger(params.Data))
+	v.Cancels, v.Notices = buildActivityChanges(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), now)
+	v.Errors = buildFacilityErrors(params.Filtered, MapFacilitySlugger(params.Data))
+	v.VenueOne, v.VenueMany, v.VenueSpecific = activityVenue(params.Cat.Slug)
+
+	facWord := "facilities"
+	if v.FacCount == 1 {
+		facWord = "facility"
 	}
-	return strconv.Itoa(n) + " sessions"
+	v.Desc = fmt.Sprintf("Locations, sessions, and cancellations for drop-in %s at %d City of Ottawa recreation %s, updated daily.", strings.ToLower(params.Cat.Name), v.FacCount, facWord)
+	catQuery := activityCatQuery(params.Cat)
+	v.TodayHref = "/today?" + catQuery
+	v.MapHref = "/map?" + catQuery
+	v.AllHref = "/schedules/" + params.Cat.Slug + "/all"
+
+	feed := buildTodayFeed(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), now)
+	v.Today, v.HasToday = activityTodayDay(feed)
+	if v.HasToday {
+		one := feed
+		one.Days = []todayFeedDay{v.Today}
+		ix := buildTodayIndex(one)
+		v.Island = ix.Island
+		v.Src = map[string]string{}
+		for slug, f := range ix.FacBy {
+			v.Src[slug] = f.SourceURL
+		}
+		i := 0
+		for _, h := range v.Today.Hours {
+			for _, s := range h.Sessions {
+				v.Rows = append(v.Rows, todayViewRow{Idx: i, S: s, Flags: todayFlags(s)})
+				i++
+			}
+		}
+	}
+	if len(v.Rows) == 0 {
+		v.Next, v.HasNext = activityNextDay(feed)
+	}
+	return v
+}
+
+// activityCatQuery is the f-cat query param scoping /today and /map to the
+// category (spaces as %20, as the /today client writes it).
+func activityCatQuery(cat ScheduleCategory) string {
+	return "f-cat=" + strings.ReplaceAll(url.QueryEscape(cat.Name), "+", "%20")
+}
+
+// FacilityTodayHref is the /today feed scoped to a facility and the category.
+func (v *activityView) FacilityTodayHref(slug string) string {
+	return "/today?f-fac=" + url.QueryEscape(slug) + "&" + activityCatQuery(v.Params.Cat)
+}
+
+// TodaySub is the subtitle of the /today action card.
+func (v *activityView) TodaySub() string {
+	return "Filter upcoming sessions for the next week and view cancellations in chronological order."
+}
+
+// AllSub is the subtitle of the schedule tables action card.
+func (v *activityView) AllSub() string {
+	if v.FacCount == 1 {
+		return "Weekly schedule tables for 1 " + v.VenueOne
+	}
+	return "All " + strconv.Itoa(v.FacCount) + " " + v.VenueMany + " on one skimmable page"
+}
+
+// MapTitle is the title of the map action card.
+func (v *activityView) MapTitle() string {
+	if v.VenueSpecific {
+		return "Interactive " + v.VenueOne + " map"
+	}
+	return "Interactive map"
+}
+
+// MapCardTitle is the title of the mini-map card.
+func (v *activityView) MapCardTitle() string {
+	t := "Locations"
+	if v.VenueSpecific {
+		t = activityTitle(v.VenueOne) + " locations"
+	}
+	return t + " (" + strconv.Itoa(len(v.Map)) + ")"
+}
+
+// VenueLabel is the facility count tile label ("Pools", "Facilities").
+func (v *activityView) VenueLabel() string {
+	if v.FacCount == 1 {
+		return activityTitle(v.VenueOne)
+	}
+	return activityTitle(v.VenueMany)
+}
+
+// activityTitle capitalizes the first letter of a lowercase ASCII word.
+func activityTitle(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // activityQuotedTerms joins fuzzy match terms into a quoted comma-separated
@@ -198,6 +267,7 @@ type activityChangeItem struct {
 	Facility  string
 	Slug      string
 	GroupKey  string   // schedule group key for /api/changes; "" = facility-scoped
+	GroupName string   // schedule group title ("" when facility-scoped)
 	Dates     []string // date chips like "Sun, Jul 12", or plain words when nothing usable resolved
 	DateAmbig bool     // Dates is the raw text as posted, shown with a "?" (not a full interpretation)
 	DateNA    bool     // Dates is a plain-words placeholder ("dates unknown" / "no dates found")
@@ -220,6 +290,7 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 		it        enrichidx.Item
 		fac, slug string
 		group     string // group key for the changes modal; "" = facility-scoped
+		title     string // group title
 	}
 	var all []entry
 	seen := map[string]bool{}
@@ -227,17 +298,17 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 		name := fac.GetName()
 		slug := slugger(name)
 		ef := enrich.Facility(name)
-		add := func(items []enrichidx.Item, group string) {
+		add := func(items []enrichidx.Item, group, title string) {
 			for _, it := range items {
 				if !seen[it.ID] {
 					seen[it.ID] = true
-					all = append(all, entry{it: it, fac: name, slug: slug, group: group})
+					all = append(all, entry{it: it, fac: name, slug: slug, group: group, title: title})
 				}
 			}
 		}
-		add(ef.Items(from), "")
+		add(ef.Items(from), "", "")
 		for grp := range fac.ScheduleGroups() {
-			add(ef.Group(grp.GetLabel()).Items(from), ScheduleGroupKey(grp))
+			add(ef.Group(grp.GetLabel()).Items(from), ScheduleGroupKey(grp), strings.TrimSpace(grp.GetTitle()))
 		}
 	}
 	// dated items chronologically, undated ones last (stable: source order)
@@ -252,10 +323,11 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 	})
 	for _, e := range all {
 		item := activityChangeItem{
-			Facility: e.fac,
-			Slug:     e.slug,
-			GroupKey: e.group,
-			Text:     e.it.Text,
+			Facility:  e.fac,
+			Slug:      e.slug,
+			GroupKey:  e.group,
+			GroupName: e.title,
+			Text:      e.it.Text,
 		}
 		// prefer an exact reading of the resolved dates; when the span can't
 		// be expressed faithfully, show the dates as the facility wrote them
@@ -664,10 +736,11 @@ func activityFacilityCount(sectors []activityLandingSector) int {
 
 var activityWhenPeriodWord = []string{"mornings", "afternoons", "evenings"}
 
-// activityWhenPeriodsNote spells out the period boundaries behind the
-// morning/afternoon/evening when-summaries, derived from activityPeriods.
-func activityWhenPeriodsNote() string {
-	clock := func(m int) string {
+// activityPeriodsLegend spells out the period boundaries behind the
+// morning/afternoon/evening when-summaries, derived from activityPeriods, like
+// "Morning <11am · Afternoon 11–5 · Evening 5pm+".
+func activityPeriodsLegend() string {
+	hour := func(m int) (int, string) {
 		h, ap := m/60%24, "am"
 		if h >= 12 {
 			ap = "pm"
@@ -678,22 +751,24 @@ func activityWhenPeriodsNote() string {
 		if h == 0 {
 			h = 12
 		}
-		return strconv.Itoa(h) + ap
+		return h, ap
 	}
 	parts := make([]string, len(activityPeriods))
 	for i, p := range activityPeriods {
 		var rng string
-		switch {
+		switch sh, sap := hour(p[0]); {
 		case p[0] == 0:
-			rng = "before " + clock(p[1])
+			eh, eap := hour(p[1])
+			rng = "<" + strconv.Itoa(eh) + eap
 		case p[1] == 24*60:
-			rng = "after " + clock(p[0])
+			rng = strconv.Itoa(sh) + sap + "+"
 		default:
-			rng = clock(p[0]) + "–" + clock(p[1])
+			eh, _ := hour(p[1])
+			rng = strconv.Itoa(sh) + "–" + strconv.Itoa(eh)
 		}
-		parts[i] = strings.ToLower(activityPeriodLong[i]) + " (" + rng + ")"
+		parts[i] = activityPeriodLong[i] + " " + rng
 	}
-	return "Time periods: " + strings.Join(parts, ", ") + "."
+	return strings.Join(parts, " · ")
 }
 
 // activityWhenSummary renders a [7]byte weekday/period availability mask (byte

@@ -1,7 +1,6 @@
 package templates
 
 import (
-	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -10,30 +9,21 @@ import (
 	"github.com/ottrec/website/static"
 )
 
+// The category landing page at /schedules/{slug}. Everything is
+// server-rendered; static/activitytoday.ts adds the today card's filters, the
+// ended-session and expand panels, the session details modal
+// (sessionmodal.ts), the cancellations/notices expand buttons, and the
+// starred-first facility order.
 templ WebsiteActivityPage(params WebsiteActivityParams) {
-	{{ sectors, names := buildActivityLanding(params.Filtered, MapFacilitySlugger(params.Data), timeNow()) }}
-	{{ mapFacs := buildActivityMap(params.Filtered, MapFacilitySlugger(params.Data)) }}
-	{{ cancels, noticeItems := buildActivityChanges(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), timeNow()) }}
-	{{ feed := buildTodayFeed(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), timeNow()) }}
-	{{ today, hasToday := activityTodayDay(feed) }}
-	{{ catQuery := "f-cat=" + strings.ReplaceAll(url.QueryEscape(params.Cat.Name), "+", "%20") }}
-	{{ mapHref := "/map?" + catQuery }}
-	{{ todayHref := "/today?" + catQuery }}
-	{{ n := activityFacilityCount(sectors) }}
-	{{ facWord := "facilities" }}
-	if n == 1 {
-		{{ facWord = "facility" }}
-	}
-	{{ desc := fmt.Sprintf("Locations, sessions, and cancellations for drop-in %s at %d City of Ottawa recreation %s, updated daily.", strings.ToLower(params.Cat.Name), n, facWord) }}
-	{{ updated := params.Data.Index().Updated() }}
+	{{ v := buildActivityView(params) }}
 	@websitePage(websitePageMeta{
 		Base:      params.Base,
 		Path:      "schedules/" + params.Cat.Slug,
 		Title:     "Ottawa Drop-In " + params.Cat.Name,
-		Desc:      desc,
-		BodyClass: "activity-page",
+		Desc:      v.Desc,
+		BodyClass: "activity-page category-page",
 		Nav:       "schedules",
-		Updated:   updated,
+		Updated:   v.Updated,
 		Breadcrumbs: []websiteBreadcrumb{
 			{Name: "Home", Path: ""},
 			{Name: "Schedules", Path: "schedules"},
@@ -41,285 +31,304 @@ templ WebsiteActivityPage(params WebsiteActivityParams) {
 		},
 		CSS: []*asset.Asset{static.FacilityCSS, static.SchedulesCSS, static.TodayCSS, static.LeafletCSS, static.LeafletThemeCSS, static.ActivityCSS},
 	}) {
-		<nav class="schedules-catnav">
+		<nav class="schedules-catnav" aria-label="Schedule categories">
 			@schedulesCats(params.Cat.Slug, false)
 		</nav>
-		// activity-landing scopes the wide two-column layout (the activities
-		// directory shares activity-main)
-		<main class="activity-main activity-landing">
-			<div class="activity-intro">
-				<header class="activity-header">
+		<section class="shelf cat-shelf">
+			<div class="page">
+				<div class="cat-shelf-top">
 					<h1>Ottawa Drop-In { params.Cat.Name }</h1>
-					<p>{ desc }</p>
-				</header>
-				if len(names) > 0 {
-					<div class="activity-includes">
-						<span class="activity-includes-label">Includes</span>
-						<ul class="activity-tags">
-							for _, name := range names {
-								<li>{ name }</li>
-							}
-						</ul>
-					</div>
-				}
-				<p class="activity-see-all">
-					<a href={ templ.URL("/schedules/" + params.Cat.Slug + "/all") }>
-						<span class="msym activity-see-all-ico" aria-hidden="true"></span>
-						<span class="activity-see-all-text">See all { strings.ToLower(params.Cat.Name) } schedules</span>
+				</div>
+				<p class="cat-desc">{ v.Desc }</p>
+				<nav class="cat-actions" aria-label={ params.Cat.Name + " schedules" }>
+					<a class="cat-action cat-action-primary" href={ templ.URL(v.TodayHref) }>
+						<span class="cat-action-text">
+							<span class="cat-action-title">
+								@svgIcon("calendar")
+								Upcoming 7 days &amp; cancellations
+							</span>
+							<span class="cat-action-sub">{ v.TodaySub() }</span>
+						</span>
+						@svgIcon("arrow-right", "cat-action-arrow")
 					</a>
-					<a href={ templ.URL(todayHref) }>
-						<span class="msym activity-see-all-ico" aria-hidden="true"></span>
-						<span class="activity-see-all-text">See upcoming sessions for the next week</span>
+					<a class="cat-action" href={ templ.URL(v.AllHref) }>
+						<span class="cat-action-text">
+							<span class="cat-action-title">
+								@svgIcon("table")
+								All { strings.ToLower(params.Cat.Name) } schedule tables
+							</span>
+							<span class="cat-action-sub">{ v.AllSub() }</span>
+						</span>
+						@svgIcon("arrow-right", "cat-action-arrow")
 					</a>
-				</p>
-				<p class="today-updated" role="note">
-					This data was last updated <time datetime={ localRFC3339(updated) } data-reltime>{ localFormat(updated, "Jan 2, 3:04 PM") }</time>. Check the official facility page before you go.
-				</p>
+					<a class="cat-action" href={ templ.URL(v.MapHref) }>
+						<span class="cat-action-text">
+							<span class="cat-action-title">
+								@svgIcon("map-pin")
+								{ v.MapTitle() }
+							</span>
+							<span class="cat-action-sub">Find drop-in { strings.ToLower(params.Cat.Name) } near you by day &amp; time</span>
+						</span>
+						@svgIcon("arrow-right", "cat-action-arrow")
+					</a>
+				</nav>
 			</div>
-			// a sticky viewport-height sidebar on wide viewports (today on top,
-			// map pinned at the bottom); dissolved (display: contents) when
-			// stacked, where flex order moves the map to the bottom of the page
-			<aside class="activity-side">
-				<section class="activity-today">
-					<div class="activity-today-head">
-						<h2>
-							Today
-							if hasToday {
-								<span class="activity-today-date">{ today.Weekday }, { today.Month }</span>
-							}
-						</h2>
-						<a class="activity-today-more" href={ templ.URL(todayHref) }>More days</a>
-					</div>
-					if !hasToday || today.Empty {
-						{{ next, hasNext := activityNextDay(feed) }}
-						<p class="activity-today-empty">
-							No drop-in sessions today.
-							if hasNext {
-								The next ones are on <a href={ templ.URL(todayHref) }>{ next.Weekday }, { next.Month }</a>.
-							} else {
-								See the <a href={ templ.URL("/schedules/" + params.Cat.Slug + "/all") }>full schedule</a>.
-							}
-						</p>
-					} else {
-						// the filters need JS; activitytoday.ts unhides them
-						<div class="activity-today-filters" hidden>
-							<input type="search" id="activity-today-q" placeholder="Filter by facility or activity" aria-label="Filter by facility or activity" autocomplete="off"/>
-							<div class="activity-today-times">
-								<label class="activity-today-time">From <input type="time" id="activity-today-from" autocomplete="off"/></label>
-								<label class="activity-today-time">To <input type="time" id="activity-today-to" autocomplete="off"/></label>
-								// clears the time window and scrolls back to the current session
-								<button type="button" class="activity-today-now" id="activity-today-now">Now</button>
+		</section>
+		<main class="page cat-main">
+			<div class="cat-split">
+				<div class="cat-left">
+					@activityTodayCard(&v)
+					@activityFacilities(&v)
+					if params.Enrich.OK() {
+						@activityChanges(&v)
+					}
+					@facilityErrorsSection(v.Errors, "sec-errors")
+				</div>
+				<aside class="cat-right" aria-label="About these schedules">
+					if len(v.Map) > 0 {
+						<section class="card cat-map-card">
+							<div class="cat-card-head">
+								<h2>{ v.MapCardTitle() }</h2>
+								<a href={ templ.URL(v.MapHref) }>Open full map →</a>
 							</div>
-						</div>
-						<p class="activity-today-filterbar">
-							<span id="activity-today-count">{ activitySessionCountLabel(activityTodaySessionCount(today)) }</span>
-							<button type="button" class="activity-today-clear" id="activity-today-clear" hidden>Clear filters</button>
-						</p>
-						<div class="activity-today-scroll">
-							<ol class="today-sessions" id="activity-today-list">
-								for _, hr := range today.Hours {
-									for _, s := range hr.Sessions {
-										<li
-											class={ "today-session", templ.KV("fixed", s.Fixed), templ.KV("cancelled", s.EnrichedCancelled), templ.KV("added", s.EnrichedAdded) }
-											data-fac={ strings.ToLower(s.Facility) }
-											data-act={ strings.ToLower(s.Activity) }
-											data-start={ strconv.Itoa(s.Start) }
-											data-end={ strconv.Itoa(s.End) }
-										>
-											<span class="t-time">{ s.Time }</span>
-											if s.OldTime != "" {
-												<span class="t-time-old">{ s.OldTime }</span>
-											}
-											<span class="t-act">{ s.Activity }</span>
-											<span class="t-fac">
-												// msym + data-fac-starred: starred.js marks starred
-												// facilities with a small filled star (::after)
-												<a class="t-fac-name msym" href={ templ.URL("/schedules/facility/" + s.Slug) } data-facility-modal={ s.Slug } data-fac-starred={ s.Slug }>{ s.Facility }</a>
-											</span>
-											if notices := activitySessionNotices(s); len(notices) > 0 {
-												<span class="t-notices">
-													for _, nt := range notices {
-														if nt.Href != "" {
-															<a class={ "t-note", nt.Kind } href={ templ.URL(nt.Href) } target="_blank" rel="noopener">
-																<span class={ "t-note-ico", "msym", nt.Icon } aria-hidden="true"></span>
-																{ nt.Label }
-															</a>
-														} else {
-															// a link to the facility page as the no-JS fallback;
-															// activitytoday.ts opens the modal on plain clicks
-															<a class={ "t-note", nt.Kind } href={ templ.URL("/schedules/facility/" + nt.Slug) } data-warn={ nt.Warn } data-slug={ nt.Slug } data-group={ nt.Group } aria-haspopup="dialog">
-																<span class={ "t-note-ico", "msym", nt.Icon } aria-hidden="true"></span>
-																{ nt.Label }
-															</a>
-														}
-													}
-												</span>
-											}
-										</li>
-									}
-								}
-							</ol>
-						</div>
-						<div class="activity-today-foot">
-							// the expand toggle needs JS; activitytoday.ts unhides it
-							<button type="button" class="activity-today-expand" id="activity-today-expand" aria-expanded="false" hidden>
-								<span class="msym activity-today-expand-ico" aria-hidden="true"></span>
-								<span class="activity-today-expand-label">Expand</span>
-							</button>
-							<a class="activity-today-tomorrow" href={ templ.URL(todayHref) }>
-								<span class="msym activity-today-tomorrow-ico" aria-hidden="true"></span>
-								<span class="activity-today-tomorrow-text">Next 7 days</span>
+							<div id="activity-map" class="cat-map">
+								<noscript>
+									<p class="cat-map-noscript">The map requires JavaScript. <a href={ templ.URL(v.MapHref) }>Open the full map.</a></p>
+								</noscript>
+							</div>
+							@templ.JSONScript("activity-map-data", v.Map)
+						</section>
+					}
+					<section class="card cat-glance">
+						<h2 class="cat-side-title">At a glance</h2>
+						<div class="cat-stats">
+							<a class="cat-stat" href="#sec-facilities" title="Jump to the facilities list">
+								<span class="cat-stat-n">{ strconv.Itoa(v.FacCount) }</span>
+								<span class="cat-stat-label">{ v.VenueLabel() }</span>
 							</a>
+							<a class="cat-stat" href="#sec-today" title="Jump to today’s sessions">
+								<span class="cat-stat-n">{ strconv.Itoa(len(v.Rows)) }</span>
+								<span class="cat-stat-label">Sessions today</span>
+							</a>
+							if params.Enrich.OK() {
+								<a class={ "cat-stat", "cat-stat-warn", templ.KV("cat-stat-zero", len(v.Cancels) == 0) } href="#sec-cancellations" title="Upcoming cancellations and closures posted by the City">
+									<span class="cat-stat-n">{ strconv.Itoa(len(v.Cancels)) }</span>
+									<span class="cat-stat-label">Posted cancellations</span>
+								</a>
+							}
 						</div>
-						<p class="activity-today-empty" id="activity-today-nomatch" hidden>No sessions match.</p>
-					}
-				</section>
-				if len(mapFacs) > 0 {
-					<section class="activity-map-section">
-						<div class="activity-map-head">
-							<h2>Map</h2>
-							<a href={ templ.URL(mapHref) }>View the full map</a>
-						</div>
-						<div id="activity-map" class="activity-map">
-							<noscript>
-								<p class="activity-map-noscript">The map needs JavaScript. <a href="/map">Open the full map.</a></p>
-							</noscript>
-						</div>
-						@templ.JSONScript("activity-map-data", mapFacs)
+						if len(v.Names) > 0 {
+							<h3 class="cat-glance-sub">Activities included</h3>
+							<ul class="cat-includes">
+								for _, name := range v.Names {
+									<li><a href={ templ.URL("/schedules?q=" + url.QueryEscape(name)) }>{ name }</a></li>
+								}
+							</ul>
+						}
 					</section>
-				}
-			</aside>
-			<div class="activity-rest">
-				<section class="activity-facilities">
-					<h2>Facilities</h2>
-					if len(params.Cat.Activities) > 0 {
-						<p class="activity-facilities-note">Facilities currently offering activities matching { activityQuotedTerms(params.Cat.Activities) }.</p>
-					}
-					if len(sectors) > 0 {
-						<p class="activity-facilities-note">{ activityWhenPeriodsNote() }</p>
-					}
-					if len(sectors) == 0 {
-						<p>No facilities currently offer this.</p>
-					}
-					for _, sec := range sectors {
-						<div class="activity-sector">
-							<h3>{ sec.Sector }</h3>
+					if len(params.Links) > 0 {
+						<section class="card cat-links">
+							<h2 class="cat-side-title">Useful Information</h2>
 							<ul>
-								for _, f := range sec.Facilities {
+								for _, l := range params.Links {
 									<li>
-										<span class="activity-fac-head">
-											<a class="activity-fac-name" href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>{ f.Name }</a>
-											if f.Region != "" {
-												<span class="activity-fac-region">{ f.Region }</span>
-											}
-											@facStar(f.Slug)
-										</span>
-										if f.When != "" {
-											<span class="activity-fac-when">{ f.When }</span>
+										<a href={ templ.URL(l.URL) }>{ l.Label } ↗</a>
+										if l.Note != "" {
+											<span class="cat-link-note">{ l.Note }</span>
 										}
-										if len(f.Ranges) > 0 {
-											<ul class="activity-fac-ranges">
-												for _, rg := range f.Ranges {
-													<li>
-														<span class={ "activity-change-date", templ.KV("na", rg.NA) }>{ rg.Label }</span>
-														if rg.Summary != "" {
-															<span class="activity-fac-range-summary">{ rg.Summary }</span>
-														}
-													</li>
-												}
-											</ul>
-										}
-										if f.Holiday {
-											<span class="activity-fac-holiday">Holiday schedule</span>
-										}
-										<span class="activity-fac-links">
-											<a href={ templ.URL("/today?f-fac=" + f.Slug + "&" + catQuery) }>Upcoming sessions and cancellations</a>
-											<a href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>Full schedule</a>
-										</span>
 									</li>
 								}
 							</ul>
-						</div>
+						</section>
 					}
-				</section>
-				if len(params.Links) > 0 {
-					<section class="activity-related">
-						<h2>Related</h2>
-						<ul>
-							for _, l := range params.Links {
-								<li>
-									<a href={ templ.URL(l.URL) }>{ l.Label }</a>
-									if l.Note != "" {
-										<span class="activity-related-note">{ l.Note }</span>
-									}
-								</li>
-							}
-						</ul>
-					</section>
-				}
-				// last (the related links above read more easily); hidden
-				// entirely when enrichment is unavailable (no data is not the
-				// same as nothing posted)
-				if params.Enrich.OK() {
-					<section class="activity-changes">
-						<h2>Cancellations and notices</h2>
-						<p class="activity-changes-blurb">Posted by the City of Ottawa for these schedules at these facilities. Click an item to see the full details. The city does not always post cancellations, so call the facility if you're unsure.</p>
-						if len(cancels) == 0 && len(noticeItems) == 0 {
-							<p class="activity-changes-empty">Nothing is currently posted.</p>
-						}
-						if len(cancels) > 0 {
-							<h3>Cancellations</h3>
-							<ul class="activity-changes-list">
-								for _, it := range cancels {
-									@activityChangeRow(it)
-								}
-							</ul>
-						}
-						if len(noticeItems) > 0 {
-							<h3>Notices</h3>
-							<ul class="activity-changes-list">
-								for _, it := range noticeItems {
-									@activityChangeRow(it)
-								}
-							</ul>
-						}
-					</section>
-				}
-				@facilityErrorsSection(buildFacilityErrors(params.Filtered, MapFacilitySlugger(params.Data)), "")
+				</aside>
 			</div>
 		</main>
 		@websiteFooter()
-		<script src={ static.Path(static.RelTimeJS) }></script>
-		// starred before activitytoday (which sorts starred facilities first);
-		// activitytoday loads even without a today list for that sort
+		if len(v.Rows) > 0 {
+			@templ.JSONScript("activity-today-data", v.Island)
+		}
+		// starred before activitytoday (which sorts starred facilities first)
 		<script src={ static.Path(static.StarredJS) }></script>
+		<script src={ static.Path(static.FacilityModalJS) }></script>
 		<script src={ static.Path(static.ActivityTodayJS) }></script>
-		if len(mapFacs) > 0 {
+		if len(v.Map) > 0 {
 			@websiteMapTiles()
 			<script src={ static.Path(static.ActivityMapJS) }></script>
 		}
-		<script src={ static.Path(static.FacilityModalJS) }></script>
 	}
 }
 
-// activityChangeRow is one compact row in the landing page's cancellations/
-// notices lists: the facility and the posted text as written, with the
-// resolved dates as chips on top. When the dates couldn't be fully read, the
-// chip shows them as the facility wrote them with a visible "?" mark; when
-// there are none at all, a plain-words placeholder ("dates unknown" / "no
-// dates found") so the absence can't be misread — everything in page text,
-// never tooltip-only. The whole row carries data-warn so activitytoday.ts
-// opens the schedule-changes modal on click (the nested facility link keeps
-// its own modal); the anchor and text span stay on one source line so no
-// space separates the facility from its colon.
-templ activityChangeRow(it activityChangeItem) {
-	// dates-inline collapses the chips onto the text's line when there are few
-	<li class={ templ.KV("dates-inline", len(it.Dates) <= 3) } data-warn="changes" data-slug={ it.Slug } data-group={ it.GroupKey }>
-		<span class="activity-change-dates">
-			for _, d := range it.Dates {
-				<span class={ "activity-change-date", templ.KV("ambig", it.DateAmbig), templ.KV("na", it.DateNA) }>{ d }</span>
+// activityTodayCard renders today's sessions with the /today chronological
+// rows (todayRow). Without JS, every row shows and the indicator pills link
+// to the facility page.
+templ activityTodayCard(v *activityView) {
+	<section class="card cat-today" id="sec-today" aria-labelledby="sec-today-title" data-today-query={ activityCatQuery(v.Params.Cat) } data-venue={ v.VenueOne }>
+		<div class="cat-card-head">
+			<h2 id="sec-today-title">
+				Today
+				if v.HasToday {
+					<span class="cat-today-date">· { todayDayHeading(v.Today) }</span>
+				}
+			</h2>
+			<span class="cat-today-meta">
+				<span id="cat-today-count">{ todayCount(len(v.Rows), "session", "sessions") }</span> · <a href={ templ.URL(v.TodayHref) }>More days →</a>
+			</span>
+		</div>
+		if len(v.Rows) == 0 {
+			<p class="cat-today-empty">
+				No drop-in sessions today.
+				if v.HasNext {
+					The next ones are on <a href={ templ.URL(v.TodayHref) }>{ v.Next.Weekday }, { v.Next.Month }</a>.
+				} else {
+					See the <a href={ templ.URL(v.AllHref) }>full schedule</a>.
+				}
+			</p>
+		} else {
+			// the filters need JS; activitytoday.ts unhides them
+			<div class="cat-today-filters" id="cat-today-filters" hidden>
+				<label class="search-field">
+					@svgIcon("search")
+					<input class="input" type="search" id="cat-today-q" placeholder={ "Filter " + v.VenueOne + " or activity…" } aria-label="Filter today’s sessions" autocomplete="off"/>
+				</label>
+				<span class="cat-today-times">
+					<input class="input" type="time" id="cat-today-from" aria-label="Ends after" title="Ends after" autocomplete="off"/>
+					<span aria-hidden="true">–</span>
+					<input class="input" type="time" id="cat-today-to" aria-label="Starts before" title="Starts before" autocomplete="off"/>
+					<button type="button" class="btn btn-subtle" id="cat-today-clear" hidden>Clear</button>
+				</span>
+			</div>
+			<div class="cat-today-body">
+				<div class="past-bar" id="cat-past-bar" hidden><button type="button" class="panel-btn" id="cat-past-btn"></button></div>
+				<div class="cat-today-rows" id="cat-today-rows">
+					for _, r := range v.Rows {
+						@todayRowCompact(0, r, v.Src[r.S.Slug])
+					}
+				</div>
+				<p class="cat-today-none" id="cat-today-none" hidden></p>
+				<button type="button" class="panel-btn cat-today-more" id="cat-today-more" hidden></button>
+			</div>
+		}
+		<div class="cat-card-foot">
+			<span class="cat-today-hint" id="cat-today-hint" hidden>Tap a session to see cancellations, notices, and booking links.</span>
+			<a href={ templ.URL(v.TodayHref) }>Filter sessions →</a>
+		</div>
+	</section>
+}
+
+// activityFacilities renders the facilities by sector.
+templ activityFacilities(v *activityView) {
+	<section class="cat-section" id="sec-facilities" aria-labelledby="sec-facilities-title">
+		<div class="section-head cat-fac-head">
+			<h2 class="section-title" id="sec-facilities-title">Facilities by area ({ strconv.Itoa(v.FacCount) })</h2>
+			if len(v.Sectors) > 0 {
+				<span class="cat-legend">{ activityPeriodsLegend() }</span>
 			}
-		</span>
-		<span class="activity-change-body"><a class="activity-change-fac" href={ templ.URL("/schedules/facility/" + it.Slug) } data-facility-modal={ it.Slug }>{ it.Facility }</a><span class="activity-change-text">: { it.Text }</span></span>
+		</div>
+		if len(v.Sectors) == 0 {
+			<p class="cat-none">No facilities currently offer this.</p>
+		}
+		for _, sec := range v.Sectors {
+			<section class="card cat-sector">
+				<div class="cat-sector-head">
+					<h3>{ sec.Sector }</h3>
+					<span>{ todayCount(len(sec.Facilities), "facility", "facilities") }</span>
+				</div>
+				<ul class="cat-fac-list">
+					for _, f := range sec.Facilities {
+						<li class="fac-row" data-fac={ f.Slug }>
+							<div class="fac-main">
+								<div class="fac-head">
+									<span class="fac-star-slot">
+										@facStar(f.Slug)
+									</span>
+									<a class="fac-name" href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>{ f.Name }</a>
+									if f.Region != "" {
+										<span class="fac-region">{ f.Region }</span>
+									}
+									if f.Holiday {
+										<span class="fac-holiday">Holiday schedule</span>
+									}
+								</div>
+								if f.When != "" {
+									<p class="fac-when">{ f.When }</p>
+								}
+								if len(f.Ranges) > 0 {
+									<ul class="fac-ranges">
+										for _, rg := range f.Ranges {
+											<li>
+												<span class={ "cat-date", templ.KV("na", rg.NA) }>{ rg.Label }</span>
+												if rg.Summary != "" {
+													{ rg.Summary }
+												}
+											</li>
+										}
+									</ul>
+								}
+							</div>
+							<div class="fac-actions">
+								<a class="btn fac-next" href={ templ.URL(v.FacilityTodayHref(f.Slug)) }>Next 7 days</a>
+								<a class="btn" href={ templ.URL("/schedules/facility/" + f.Slug) } data-facility-modal={ f.Slug }>Full schedule</a>
+							</div>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	</section>
+}
+
+// activityChanges renders the posted cancellations and notices. Hidden
+// entirely when the enrichment is unavailable (no data is not the same as
+// nothing posted).
+templ activityChanges(v *activityView) {
+	<section class="cat-section" id="sec-cancellations" aria-labelledby="sec-cancellations-title">
+		<div class="section-head">
+			<h2 class="section-title" id="sec-cancellations-title">Cancellations &amp; notices ({ strconv.Itoa(len(v.Cancels) + len(v.Notices)) })</h2>
+		</div>
+		<div class="card cat-changes">
+			<p class="cat-changes-intro">Posted by the City of Ottawa for schedules in this category. Click an item to see the full details. The city does not always post cancellations, so call the facility if you're unsure.</p>
+			if len(v.Cancels) == 0 && len(v.Notices) == 0 {
+				<p class="cat-changes-empty">Nothing is currently posted.</p>
+			}
+			if len(v.Cancels) > 0 {
+				@activityChangeGroup("cancel", "Cancellations", "cancellation", "cancellations", v.Cancels)
+			}
+			if len(v.Notices) > 0 {
+				@activityChangeGroup("notice", "Notices", "notice", "notices", v.Notices)
+			}
+		</div>
+	</section>
+}
+
+templ activityChangeGroup(kind, title, one, many string, items []activityChangeItem) {
+	<div class={ "cat-changes-group", "cat-changes-" + kind }>
+		<h3>{ title } ({ strconv.Itoa(len(items)) })</h3>
+		<ul class="shaded-list cat-change-list" data-noun-one={ one } data-noun={ many } data-shown={ strconv.Itoa(activityChangesShown) }>
+			for _, it := range items {
+				@activityChangeRow(it)
+			}
+		</ul>
+		if len(items) > activityChangesShown {
+			<button type="button" class="panel-btn cat-changes-more" hidden></button>
+		}
+	</div>
+}
+
+// activityChangeRow is one posted cancellation or notice: the dates as chips,
+// then the facility and the posted text as written. When the dates couldn't
+// be fully read, the chip shows them as the facility wrote them with a
+// visible "?" mark; when there are none at all, a plain-words placeholder
+// ("dates unknown" / "no dates found"), so the absence can't be misread.
+// activitytoday.ts opens the facility's posted changes for the row's schedule
+// group on click (the facility link keeps its own modal). The anchor and text
+// span stay on one source line so no space separates the facility from its
+// colon.
+templ activityChangeRow(it activityChangeItem) {
+	<li class="shaded-row cat-change" data-slug={ it.Slug } data-group={ it.GroupKey } data-group-title={ it.GroupName } data-dates={ strings.Join(it.Dates, ", ") }>
+		for _, d := range it.Dates {
+			<span class={ "cat-date", templ.KV("ambig", it.DateAmbig), templ.KV("na", it.DateNA) }>{ d }</span>
+		}
+		<a class="cat-change-fac" href={ templ.URL("/schedules/facility/" + it.Slug) } data-facility-modal={ it.Slug }>{ it.Facility }</a><span class="cat-change-text">: { it.Text }</span>
 	</li>
 }

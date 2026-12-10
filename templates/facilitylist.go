@@ -12,6 +12,7 @@ type facilityListEntry struct {
 	Name   string
 	Slug   string
 	Region string
+	DropIn bool // has a schedule listing at least one activity
 }
 
 type facilityListSector struct {
@@ -19,7 +20,7 @@ type facilityListSector struct {
 	Facilities []facilityListEntry
 }
 
-// buildFacilitiesList groups every facility by sector (west/central/east/south,
+// buildFacilitiesList groups every facility by sector (central/west/east/south,
 // then a trailing "Other"), alphabetically within each, for the directory.
 func buildFacilitiesList(data ottrecidx.DataRef, slugger func(string) string) []facilityListSector {
 	bySector := map[ottregions.Sector][]facilityListEntry{}
@@ -28,11 +29,22 @@ func buildFacilitiesList(data ottrecidx.DataRef, slugger func(string) string) []
 		if rg := fac.Region(); rg != ottregions.RegionUnknown {
 			region = rg.Name()
 		}
+		dropIn := false
+		for sch := range fac.Schedules() {
+			for range sch.Activities() {
+				dropIn = true
+				break
+			}
+			if dropIn {
+				break
+			}
+		}
 		sec := fac.Sector()
 		bySector[sec] = append(bySector[sec], facilityListEntry{
 			Name:   fac.GetName(),
 			Slug:   slugger(fac.GetName()),
 			Region: region,
+			DropIn: dropIn,
 		})
 	}
 	var sectors []facilityListSector
@@ -51,4 +63,18 @@ func buildFacilitiesList(data ottrecidx.DataRef, slugger func(string) string) []
 	}
 	add(ottregions.SectorUnknown, "Other")
 	return sectors
+}
+
+// facilitiesListCounts counts the facilities in the list, and those with
+// drop-in schedules.
+func facilitiesListCounts(sectors []facilityListSector) (total, dropIn int) {
+	for _, sec := range sectors {
+		for _, f := range sec.Facilities {
+			total++
+			if f.DropIn {
+				dropIn++
+			}
+		}
+	}
+	return total, dropIn
 }

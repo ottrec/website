@@ -1,5 +1,5 @@
 'use strict'
-export {}
+import {lockScroll, unlockScroll} from './scrolllock'
 
 // the shared starred facility store (starred.ts) is a global; see ottrecstarred.d.ts
 
@@ -88,10 +88,13 @@ function tocTracking() {
 		return li ? li.querySelector<HTMLAnchorElement>(':scope > a') : null
 	}
 
-	// scroll the toc itself (not the page) to keep the link visible
+	// scroll the toc itself (not the page) to keep the link visible below its
+	// sticky head
+	const head = toc.querySelector<HTMLElement>('.schedules-toc-head')
 	function reveal(a: HTMLAnchorElement) {
 		const r = a.getBoundingClientRect(), c = toc!.getBoundingClientRect()
-		if (r.top < c.top + 8) toc!.scrollTop += r.top - c.top - 24
+		const top = c.top + (head?.offsetHeight ?? 0)
+		if (r.top < top + 8) toc!.scrollTop += r.top - top - 24
 		else if (r.bottom > c.bottom - 8) toc!.scrollTop += r.bottom - c.bottom + 24
 	}
 
@@ -130,17 +133,26 @@ function tocTracking() {
 	update()
 }
 
-// on mobile the toc sidebar is hidden; reveal a button that opens it as a
-// full-screen overlay (closing on a link tap, the close button, or Escape)
+// on narrow screens the toc sidebar is hidden; reveal a button that opens it
+// as a full-screen panel (closing on a link tap, the close button, or Escape)
 function tocToggle() {
 	const toggle = document.querySelector<HTMLButtonElement>('.schedules-toc-toggle')
 	const toc = document.querySelector<HTMLElement>('.schedules-toc')
 	if (!toggle || !toc) return
 
 	const setOpen = (open: boolean) => {
+		if (open === toc.classList.contains('open')) return
 		toc.classList.toggle('open', open)
 		toggle.setAttribute('aria-expanded', String(open))
-		if (open) toc.scrollTop = 0
+		if (open) {
+			lockScroll()
+			// start at the current facility
+			const cur = toc.querySelector<HTMLElement>(':scope > nav > ul > li > a.active')
+			toc.scrollTop = cur ? cur.offsetTop - toc.clientHeight / 3 : 0
+			toc.querySelector<HTMLElement>('.schedules-toc-close')?.focus()
+		} else {
+			unlockScroll()
+		}
 	}
 	toggle.addEventListener('click', () => setOpen(!toc.classList.contains('open')))
 	toc.querySelector('.schedules-toc-close')?.addEventListener('click', () => setOpen(false))
@@ -149,8 +161,14 @@ function tocToggle() {
 		if ((ev.target as HTMLElement).closest('a[href^="#"]')) setOpen(false)
 	})
 	document.addEventListener('keydown', (ev) => {
-		if (ev.key === 'Escape' && toc.classList.contains('open')) setOpen(false)
+		if (ev.key === 'Escape' && toc.classList.contains('open')) {
+			setOpen(false)
+			toggle.focus()
+		}
 	})
+	// the panel only exists on narrow screens; close it when widening
+	const narrow = matchMedia('(max-width: 960px)')
+	narrow.addEventListener('change', () => { if (!narrow.matches) setOpen(false) })
 	toggle.hidden = false
 }
 

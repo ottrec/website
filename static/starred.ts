@@ -2,7 +2,8 @@
 export {}
 
 // Shared store for starred facilities, persisted to localStorage as a
-// comma-separated list of facility slugs and synced across tabs. Pages mark
+// comma-separated list of facility slugs and synced across tabs (kept for the
+// page only where storage is unavailable). Pages mark
 // star toggle buttons with data-fac-star="{slug}" (server-rendered ones start
 // hidden until this script reveals them) and passive indicators with
 // data-fac-starred="{slug}" (given the .starred class). Other scripts use the
@@ -11,13 +12,18 @@ export {}
 const KEY = 'starred'
 
 function load(): Set<string> {
-	const v = localStorage.getItem(KEY)
+	let v: string | null = null
+	try {
+		v = localStorage.getItem(KEY)
+	} catch {}
 	return new Set(v ? v.split(',').filter(Boolean) : [])
 }
 
 function save() {
-	if (starred.size) localStorage.setItem(KEY, [...starred].join(','))
-	else localStorage.removeItem(KEY)
+	try {
+		if (starred.size) localStorage.setItem(KEY, [...starred].join(','))
+		else localStorage.removeItem(KEY)
+	} catch {}
 }
 
 let starred = load()

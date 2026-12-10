@@ -29,7 +29,7 @@ type TimemachineTrendsParams struct {
 type tmTrendCategory struct {
 	Slug   string
 	Name   string
-	Icon   string // Material Symbols glyph (borrowed from the schedule categories)
+	Icon   string // stroke icon name (borrowed from the schedule categories)
 	Active bool
 }
 
@@ -38,7 +38,7 @@ type tmTrendCategory struct {
 func tmTrendCategories(params TimemachineTrendsParams) []tmTrendCategory {
 	icons := map[string]string{}
 	for _, c := range ScheduleCategories {
-		icons[c.Slug] = c.Icon
+		icons[c.Slug] = c.SVGIcon
 	}
 	out := make([]tmTrendCategory, len(ottrectm.Categories))
 	for i, c := range ottrectm.Categories {

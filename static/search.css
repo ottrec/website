@@ -1,66 +1,71 @@
 /* the search forms shared by the schedules and today pages: a flex row of
- * controls (.search-form), the advanced (ottrecql) variant stacking a query
- * box over a submit row (.search-form-advanced, see ottrecqlSearchForm in
- * schedules.templ), and the small link switching between the modes
- * (.search-mode) */
+ * controls (.search-form), the advanced (ottrecql) variant with the query box
+ * beside its submit row (.search-form-advanced, see ottrecqlSearchForm in
+ * schedules.templ; stacked on narrow screens), and the small link switching
+ * between the modes (.search-mode). Buttons use the shared .btn styles. */
 
 .search-form {
 	display: flex;
 	align-items: center;
 	gap: .5rem;
 	margin: .25rem 0 1rem;
-
-	button {
-		font: inherit;
-		font-size: .9rem;
-		padding: .35em 1em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .35rem;
-		background: var(--fxki-bg-2);
-		color: inherit;
-		cursor: pointer;
-
-		&:hover {
-			background: var(--fxki-bg-3);
-		}
-	}
 }
 .search-form-advanced {
-	flex-direction: column;
-	align-items: flex-start;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	gap: .5rem;
 
 	textarea {
-		align-self: stretch;
-		max-width: none;
-		font-family: ui-monospace, monospace;
-		font-size: .85rem;
-		padding: .35em .6em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .35rem;
-		background: var(--fxki-bg);
-		color: inherit;
+		width: 100%;
+		min-height: 2.4rem;
+		padding: .4rem .6rem;
+		border: 1px solid var(--border-pill);
+		border-radius: var(--r-control);
+		background: var(--bg-pill);
+		color: var(--foreground);
+		font-family: var(--font-mono);
+		font-size: .8125rem;
+		line-height: 1.5;
 		resize: vertical;
+
+		&:focus {
+			outline: none;
+			border-color: var(--primary);
+			box-shadow: 0 0 0 2px var(--bg-active);
+		}
 	}
-	/* the textarea is progressively enhanced into this editor (ottrecql-editor) */
+	/* the textarea is progressively enhanced into this editor (ottrecql-editor;
+	 * it styles its own box from the same tokens) */
 	ottrecql-editor {
-		align-self: stretch;
-		font-size: .85rem;
+		min-width: 0;
+		font-size: .8125rem;
 	}
 	.row {
 		display: flex;
 		align-items: baseline;
 		gap: 1rem;
 	}
+	.btn {
+		padding-block: .42rem;
+	}
+	/* live-validation errors (schedules.ts) span the row */
 	.query-error {
+		grid-column: 1 / -1;
 		margin: 0;
+	}
+	@media (max-width: 639px) {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 .search-mode {
-	font-size: .8rem;
+	font-size: .78rem;
+	font-weight: 500;
+	white-space: nowrap;
 }
 /* query parse/limit errors, both the server-rendered <p> and the live-
- * validation one schedules.js inserts into the advanced form */
+ * validation one schedules.ts inserts into the advanced form */
 .query-error {
-	color: var(--fxki-re);
-	font-size: .85rem;
+	color: var(--error);
+	font-size: .8125rem;
 }

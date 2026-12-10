@@ -1,10 +1,14 @@
 'use strict'
+import {icon} from './icons'
+import closeIcon from './icons/close.svg'
+import {lockScroll, unlockScroll} from './scrolllock'
 
 // Shared modal shell (styles in website.css): a <dialog> stretched over the
 // whole viewport so its own background is the scrim (::backdrop renders
 // unreliably on some devices), with the visible box inside and subtle
-// open/close fades. showModal() gives us the focus trap and focus return; we
-// add the scrim click, animated close, and background scroll lock.
+// open/close fades. showModal() gives us the focus trap; we add the scrim
+// click, animated close, background scroll lock, and focus return to the
+// element focused before opening (not all target browsers restore it).
 
 export interface Modal {
 	dialog: HTMLDialogElement
@@ -27,7 +31,7 @@ export function createModal(className: string, label: string): Modal {
 	d.setAttribute('aria-label', label)
 	d.innerHTML =
 		'<div class="modal-box">' +
-		'<button type="button" class="modal-close" aria-label="Close">×</button>' +
+		'<button type="button" class="modal-close" aria-label="Close">' + icon(closeIcon) + '</button>' +
 		'<div class="modal-content"></div>' +
 		'</div>'
 	document.body.append(d)
@@ -50,16 +54,19 @@ export function createModal(className: string, label: string): Modal {
 		}, 140)
 	}
 
+	let returnFocus: HTMLElement | null = null
 	const open = () => {
 		// reopened mid-close (e.g. another trigger clicked during the exit fade):
 		// abort the pending close and keep the dialog up
 		clearTimeout(closeTimer)
 		closeTimer = 0
 		d.classList.remove('closing')
-		// showModal doesn't lock background scroll; do it ourselves and restore
+		if (d.open) return
+		// showModal doesn't lock background scroll; do it ourselves and release
 		// on close (covers the close button, scrim, and Escape)
-		document.body.style.overflow = 'hidden'
-		if (!d.open) d.showModal()
+		lockScroll()
+		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+		d.showModal()
 	}
 
 	d.querySelector<HTMLButtonElement>('.modal-close')!.addEventListener('click', close)
@@ -74,7 +81,9 @@ export function createModal(className: string, label: string): Modal {
 		close()
 	})
 	d.addEventListener('close', () => {
-		document.body.style.overflow = ''
+		unlockScroll()
+		if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true})
+		returnFocus = null
 	})
 
 	return {dialog: d, content, open, close}

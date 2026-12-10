@@ -1,333 +1,595 @@
 package templates
 
 import (
-	"reflect"
-	"strconv"
-	"time"
-
 	"github.com/ottrec/website/internal/asset"
-	"github.com/ottrec/website/pkg/ottrecdata"
-	"github.com/ottrec/website/pkg/ottrecexp"
 	"github.com/ottrec/website/static"
+	"strconv"
+	"strings"
+	"time"
 )
 
-// dataTopNav renders the data site's navbar in the shared style: the brand
-// links back to the main site, "Data" marks the current (data) subdomain.
-templ dataTopNav(updated time.Time) {
-	<nav class="site-topnav">
-		<a class="brand" href="https://ottrec.ca/">ottrec.ca</a>
-		<a class="nav active" href="/">Data</a>
-		<div class="topnav-end">
-			<button type="button" class="theme-toggle msym" id="theme-toggle" data-theme="auto" title="Toggle color scheme" hidden></button>
-			if !updated.IsZero() {
-				<time datetime={ updated.In(ottrecdata.TZ).Format(time.RFC3339) }>updated { updated.In(ottrecdata.TZ).Format("2006-01-02") }</time>
-			}
-		</div>
-	</nav>
-}
-
-type DataHomeParams struct {
-	Canonical string
-	Latest    ottrecdata.DataVersion
-	Versions  []ottrecdata.DataVersion
-}
-
-// DataErrorPage is the plain error page for the data site, unchanged from
-// before the website error page gained the website navbar.
-templ DataErrorPage(title, message string) {
-	<!DOCTYPE html>
-	<html lang="en">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<meta name="robots" content="noindex"/>
-			<title>{ title }</title>
-			<link rel="stylesheet" href={ static.Path(static.WebsiteCSS) }/>
-		</head>
-		<body>
-			<div class="error-page">
-				{ message }
+// dataHeader renders the data site's sticky header with the shared header
+// classes. active is the slug of the current page ("overview", "docs",
+// "history", or "" for none), and updated is the data timestamp (zero to
+// omit).
+templ dataHeader(active string, updated time.Time) {
+	<header class="site-header">
+		<div class="site-header-inner">
+			<a class="site-brand" href="/">data.ottrec.ca</a>
+			<nav class="site-nav" aria-label="Primary">
+				@websiteNavLink(active, "overview", "/", "Overview")
+				@websiteNavLink(active, "docs", "/docs", "Docs & API")
+				@websiteNavLink(active, "history", "/history", "History")
+			</nav>
+			<div class="site-header-end">
+				<a class="data-header-ext" href="https://ottrec.ca/">ottrec.ca ↗</a>
+				if !updated.IsZero() {
+					<time class="site-updated" datetime={ localRFC3339(updated) } title={ "Data updated " + localFormat(updated, "2006-01-02 15:04") }>Updated { navUpdatedLabel(updated) }</time>
+				}
+				@themeToggle()
 			</div>
-		</body>
-	</html>
+		</div>
+	</header>
 }
 
-templ DataHome(params DataHomeParams) {
-	@websitePage(websitePageMeta{
-		Base:      params.Canonical,
-		Title:     "Ottawa recreation schedule data",
-		Desc:      "Download up-to-date JSON and CSV datasets of the City of Ottawa's drop-in recreation schedules.",
-		NoSocial:  true,
-		BodyClass: "data-page",
-		TopNav:    dataTopNav(params.Latest.Updated),
-		CSS:       []*asset.Asset{static.DataCSS},
-	}) {
-		<main>
-			<header class="data-header">
-				<h1>Ottawa recreation schedule data</h1>
-			</header>
-			<section id="about">
-				<p>
-					This page provides an unofficial dataset of the City of Ottawa drop-in recreation schedules, updated daily.
-				</p>
-				<p>
-					If you encounter any problems or inaccurate data, please <a href="https://github.com/ottrec/scraper/issues/new">open an issue</a> or email me.
-				</p>
-				<p>
-					The data was last updated on { params.Latest.Updated.In(ottrecdata.TZ).Format("2006-01-02") }.
-				</p>
-			</section>
-			<section id="usage">
-				<h2>Usage</h2>
-				<p>
-					This section covers some common questions and pitfalls for using the data. Also see the schema further down this page for more detailed information about the available fields.
-				</p>
-				<h3>Data updates</h3>
-				<p>
-					I recommend polling for dataset updates every 10-60 minutes to ensure you catch updates soon after they occur. You can use standard ETag-based caching to avoid redownloading the same dataset. You should use a descriptive user-agent when fetching.
-				</p>
-				<h3>Facility keys</h3>
-				<p>
-					Facilities are keyed by their URL. Obviously, this may change, but within a single dataset, you should use this for cross-referencing. If you need a stable identifier for a facility over time, you'll need to figure that out yourself. I personally use either the first part of the address, or a an accent-stripped and sluggified facility name.
-				</p>
-				<h3>Accuracy</h3>
-				<p>
-					This dataset is scraped and parsed from the city website in a deterministic manner using a carefully designed hand-written script to ensure all times on the website are included and valid, emitting errors for any potential issues. The city has made typos and mistakes in the website on a semi-regular basis. You should display the text in the "errors" field in the dataset, if any, to avoid silently missing relevant content. I check these daily and report them to the city when necessary.
-				</p>
-				<p>
-					In some cases, the StartTime/EndTime may be empty due to the time being unparseable. If this is the case, you should fall back to displaying the RawTime.
-				</p>
-				<p>
-					The city cancels drop-in sessions on a regular basis. Usually, they update the site at least a day before (occasionally, they don't post them at all), which will cause them to appear in the facility special-hours and/or the schedule group schedule-changes. If these are present, display them to the user.
-				</p>
-				<p>
-					Holiday schedules may overlap with time ranges of regular schedules. It is not possible to disambiguate them unambiguously, so do not try. Showing the schedule-changes or facility notifications/special-hours if present is the best way to notify users.
-				</p>
-				<p>
-					The ReservationRequired field errs on the side of being true if the city website is ambiguous. Keep this in mind if designing user interfaces around it.
-				</p>
-				<p>
-					I'm working on an extended dataset which labels portions of the special-hours/notifications/schedule-changes on a best-effort basis so ones not relevant to a specific instance of a session can be hidden to reduce the amount of warnings which would end up needing to be displayed. I'm already using this on the main ottrec website, but I still need to design a stable schema to expose this in a usable, non-error-prone, and future-proof way.
-				</p>
-				<h3>Raw fields</h3>
-				<p>
-					The raw fields in the dataset contain the raw text from the city website most of the other fields are derived from. They have minimal whitespace and unicode normalization applied, but are otherwise unchanged.
-				</p>
-				<p>
-					You may find it useful to use the raw fields internally for grouping or for displaying to the user. This is okay, but be warned that they may change (or be removed entirely) if the city changes the website structure, and do not attempt to parse them (any parseable information from them is already exposed in the other stable fields).
-				</p>
-				<h3>Other stuff</h3>
-				<p>
-					In addition to the required attribution text, I'd appreciate a link to
-					{ " https://ottrec.ca if " }
-					or a mention on social media you use this data in an app or website.
-				</p>
-				<p>
-					If you make something, I'm also always happy to hear about it and take a look, so feel free to send me an email.
-				</p>
-			</section>
-			<section id="preview">
-				<h2>Preview</h2>
-				<p>
-					You can view all schedules on a single webpage.
-				</p>
-				<p>
-					If you're not a developer and just looking for recreation schedules, see <a href="https://ottrec.ca">ottrec.ca</a>.
-				</p>
-				<p>
-					<a class="dl" href="/preview">HTML</a>
-				</p>
-			</section>
-			<section id="simplified">
-				<h2>Simplified dataset</h2>
-				<p>
-					This format contains drop-in recreation facilities and activity times, with fully-parsed dates/times, cleaned titles, and inferred reservation requirements. It is available as JSON or CSV, along with a fully-documented stable schema.
-				</p>
-				<ul class="downloads">
-					<li>
-						<span>JSON</span>
-						<a class="dl" href="/export/latest.json" download="ottrec_simplified_latest.json">json</a>
-						<a class="dl dl-meta" href="/export/schema.json" download="ottrec_simplified.schema.json">schema.json</a>
-					</li>
-					<li>
-						<span>CSV</span>
-						<a class="dl" href="/export/latest.csv.zip" download="ottrec_simplified_latest.csv.zip">csv.zip</a>
-						<a class="dl dl-meta" href="/export/schema.csv" download="ottrec_simplified.schema.csv">schema.csv</a>
-					</li>
-				</ul>
-				<table class="schema">
-					<tbody>
-						<tr class="controls">
-							<td colspan="2">
-								<label>
-									Format
-									<select class="format">
-										<option value="" selected>all formats</option>
-										<option value="json">JSON</option>
-										<option value="csv">CSV</option>
-									</select>
-								</label>
-							</td>
-						</tr>
-						{{ data := reflect.TypeFor[ottrecexp.Data]() }}
-						for i := range data.NumField() {
-							{{ table := data.Field(i) }}
-							<tr class="schema-table">
-								<th>
-									<span data-format="">{ table.Name }</span>
-									<span data-format="json">{ cutBefore(table.Tag.Get("sjson"), ",") }</span>
-									<span data-format="csv">{ cutBefore(table.Tag.Get("scsv"), ",") }</span>
-								</th>
-								<th>{ table.Tag.Get("doc") }</th>
-							</tr>
-							{{ row := table.Type.Elem().Elem() }}
-							for j := range row.NumField() {
-								{{ col := row.Field(j) }}
-								<tr class="schema-column">
-									<th>
-										<span data-format="">{ col.Name }</span>
-										<span data-format="json">{ cutBefore(col.Tag.Get("sjson"), ",") }</span>
-										<span data-format="csv">{ cutBefore(col.Tag.Get("scsv"), ",") }</span>
-									</th>
-									<td>{ col.Tag.Get("doc") }</td>
-								</tr>
-							}
-						}
-					</tbody>
-				</table>
-			</section>
-			<section id="raw">
-				<h2>Raw dataset</h2>
-				<p>
-					This format is designed to match the structure of the website as closely as possible with minimal processing and no assumptions. This make it more complex to use correctly, but preserves all information from the website.
-				</p>
-				<ul class="raw-downloads">
-					<li>
-						<a class="dl" href="/v1/latest/proto" download={ "ottrec_raw_latest.proto" }>proto</a>
-						<span>Protobuf schema.</span>
-					</li>
-					<li>
-						<a class="dl" href="/v1/latest/pb" download={ "ottrec_raw_latest.pb" }>pb</a>
-						<span>Binary protobuf. Best for long-term usage. Forwards and backwards compatible.</span>
-					</li>
-					<li>
-						<a class="dl" href="/v1/latest/json" download={ "ottrec_raw_latest.json" }>json</a>
-						<span>JSON protobuf. Intended for ad-hoc queries. Not stable.</span>
-					</li>
-					<li>
-						<a class="dl" href="/v1/latest/textpb" download={ "ottrec_raw_latest.textpb" }>textpb</a>
-						<span>Text protobuf. Intended for manual inspection.</span>
-					</li>
-				</ul>
-			</section>
-			<section id="api">
-				<h2>API</h2>
-				<h3>Version specs</h3>
-				<dl class="api">
-					<dt>latest</dt>
-					<dd>Newest available data.</dd>
-					<dt>latest-<span class="param">N</span></dt>
-					<dd>N versions before the newest available data.</dd>
-					<dt><span class="param">YYYY</span>-<span class="param">MM</span></dt>
-					<dt><span class="param">YYYY</span>-<span class="param">MM</span>-<span class="param">DD</span></dt>
-					<dd>Newest available data at the end of the specified date.</dd>
-					<dt><span class="param">ID</span></dt>
-					<dd>Canonical reference to a specific revision of the data.</dd>
-				</dl>
-				<h3>Export</h3>
-				<dl class="api">
-					<dt>/export/schema.json</dt>
-					<dt>/export/schema.csv</dt>
-					<dd>The current schema for the simplified dataset.</dd>
-					<dt>/export/<span class="param">:spec</span>.json</dt>
-					<dt>/export/<span class="param">:spec</span>.csv.zip</dt>
-					<dd>Download a simplified dataset. Historical data may not be available beyond a cut-off date if the underlying data format changes too much.</dd>
-				</dl>
-				<p>
-					The API is stable, but the data schema is subject to change if required.
-				</p>
-				<p>
-					Cross-origin requests are allowed.
-				</p>
-				<h3>Raw (v1)</h3>
-				<dl class="api">
-					<dt>/v1/<span class="opt">?limit=<span class="param">N</span></span><span class="opt">&after=<span class="param">ID</span></span><span class="opt">&revisions=<span class="param">true|false</span></span></dt>
-					<dd>
-						A JSON array of available data, in descending order by date/revision. If <code>revisions</code> is not set to true, only the most recent revision for each date will be listed. The default and maximum per-page limit is subject to change. Each one is uniquely identified by the ID. The revision is incremented for every additional update to the data for a specific date. You can call this endpoint repeatedly with the last ID on the previous page until an empty array is returned.
-						<pre>{ `[{"id": string, "revision": integer,"updated": date-rfc3339}]` }</pre>
-					</dd>
-					<dt>/v1/<span class="param">:spec</span></dt>
-					<dt>/v1/<span class="param">:spec</span>/<span class="param">:format</span></dt>
-					<dd>Download a raw dataset in the specified format. Currently, the valid formats are proto, pb, textpb, or json.</dd>
-				</dl>
-				<p>
-					If the protobuf schema changes in a way which breaks backwards/forwards-compatible decoding, a new /v2/ api will be introduced for data beyond that point.
-				</p>
-				<p>
-					Cross-origin requests are allowed.
-				</p>
-			</section>
-			if len(params.Versions) != 0 {
-				<section id="history">
-					<h2>Historical data</h2>
-					<table class="history">
-						<thead>
-							<tr>
-								<th>Version</th>
-								<th>Simplified</th>
-								<th>Raw</th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, ver := range params.Versions {
-								{{ base := ver.Updated.In(ottrecdata.TZ).Format("2006-01-02") + "_r" + strconv.Itoa(ver.Revision) }}
-								<tr>
-									<td title={ "ID: " + ver.ID }>
-										{ ver.Updated.In(ottrecdata.TZ).Format("January 2, 2006") }
-										if ver.Revision != 1 {
-											{ " " }<span class="rev">rev { ver.Revision }</span>
-										}
-									</td>
-									<td>
-										{{ base1 := "ottrec_simplified_" + base }}
-										<a class="dl" href={ "/export/" + ver.ID + ".json" } download={ base1 + "_simplified.json" }>json</a>
-										<a class="dl" href={ "/export/" + ver.ID + ".csv.zip" } download={ base1 + "_simplified.csv.zip" }>csv</a>
-									</td>
-									<td>
-										{{ base2 := "ottrec_raw_" + base }}
-										<a class="dl" href={ "/v1/" + ver.ID + "/proto" } download={ base2 + ".proto" }>proto</a>
-										<a class="dl" href={ "/v1/" + ver.ID + "/pb" } download={ base2 + ".pb" }>pb</a>
-										<a class="dl" href={ "/v1/" + ver.ID + "/textpb" } download={ base2 + ".textpb" }>textpb</a>
-										<a class="dl" href={ "/v1/" + ver.ID + "/json" } download={ base2 + ".json" }>json</a>
-									</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-					<p>
-						Showing the last { len(params.Versions) } versions. Use the API to access older data.
-					</p>
-				</section>
-			}
-			<section id="license">
-				<h2>License</h2>
-				<p>
-					This data has been scraped and redistributed with permission from the City of Ottawa, and can be used freely as long as the attribution text in the provided files is displayed where the data is used.
-				</p>
-			</section>
-		</main>
-		<footer class="site-footer">
+// dataFooter renders the data site's footer.
+templ dataFooter() {
+	<footer class="site-footer">
+		<div class="site-footer-inner">
 			<p>© 2025–2026 Patrick Gaskin.</p>
-			<nav>
+			<nav aria-label="Footer">
 				<ul>
 					<li><a href="https://ottrec.ca/">ottrec.ca</a></li>
-					<li><a href="#license">License</a></li>
+					<li><a href="/#license">License</a></li>
 					<li><a href="https://github.com/ottrec/scraper">GitHub</a></li>
 					<li><a href="https://github.com/ottrec/scraper/issues/new">Report an issue</a></li>
 				</ul>
 			</nav>
-		</footer>
+		</div>
+	</footer>
+}
+
+// dataHashForwardJS forwards the #usage, #api, and #history fragments of the
+// data homepage to the /docs and /history pages.
+const dataHashForwardJS = `<script>(()=>{const to={"#usage":"/docs#usage","#api":"/docs#api","#history":"/history"}[location.hash];if(to)location.replace(to)})()</script>`
+
+// DataErrorPage is used for all data site error pages, including 404s and
+// data-unavailable errors (so it cannot depend on the data).
+templ DataErrorPage(title, message string) {
+	@websitePage(websitePageMeta{
+		Title:       title,
+		NoIndex:     true,
+		NoHeadExtra: true,
+		BodyClass:   "data-page error-page",
+		TopNav:      dataHeader("", time.Time{}),
+		CSS:         []*asset.Asset{static.DataCSS},
+	}) {
+		<main class="error-page">
+			<div class="card">
+				<h1>{ title }</h1>
+				<p>{ message }</p>
+				<nav class="error-links" aria-label="Recovery">
+					<a class="btn" href="/">Overview</a>
+					<a class="btn" href="/docs">Docs &amp; API</a>
+				</nav>
+			</div>
+		</main>
+		@dataFooter()
 	}
 }
 
-// you generally want to use the simplified data (as it's easier to use and has a relatively stable structure) unless you need historical data, you need access to lower-level scraped fields, or you need more control over how the data is processed
+templ DataHome(params DataParams, maxVersions int) {
+	@websitePage(websitePageMeta{
+		Base:      params.Base,
+		Title:     "Ottawa Recreation Schedule Data",
+		Desc:      "Download automatically updated JSON, CSV, and Protobuf datasets of City of Ottawa drop-in recreation schedules, special hours, and cancellations.",
+		NoSocial:  true,
+		BodyClass: "data-page data-home",
+		Updated:   params.Latest.Updated,
+		TopNav:    dataHeader("overview", params.Latest.Updated),
+		CSS:       []*asset.Asset{static.DataCSS},
+		LD:        []any{dataDatasetLD(params.Base, params.Latest.Updated)},
+	}) {
+		@templ.Raw(dataHashForwardJS)
+		<section class="shelf data-hero" id="about">
+			<div class="page">
+				<div class="data-hero-top">
+					<div class="data-hero-text">
+						<h1>City of Ottawa Drop-In Recreation Dataset</h1>
+						<p>This page provides a dataset of the City of Ottawa drop-in recreation schedules, updated daily.</p>
+					</div>
+					<a class="btn data-hero-link" href="https://ottrec.ca/">See ottrec.ca if you're looking for schedule information</a>
+				</div>
+			</div>
+		</section>
+		<main class="page data-main">
+			<section aria-labelledby="downloads-title">
+				<div class="section-head">
+					<h2 class="section-title" id="downloads-title">Download latest version</h2>
+					<a class="section-link data-link" href="/history">Older versions &amp; URL builder →</a>
+				</div>
+				<div class="data-grid">
+					<section class="card data-dl-card" id="simplified" aria-labelledby="simplified-title">
+						<div class="data-dl-head">
+							<h3 id="simplified-title">Simplified dataset</h3>
+							<span class="badge badge-info data-badge">Recommended</span>
+						</div>
+						<p>
+							This format contains drop-in recreation facilities and activity times, with fully-parsed dates/times, cleaned titles, and inferred reservation requirements. It is available as JSON or CSV, along with a fully-documented stable schema.
+						</p>
+						<div class="data-dl-rows">
+							<div class="data-dl-row">
+								<a class="btn btn-primary dl-btn" href="/export/latest.json" download="ottrec_simplified_latest.json">
+									@svgIcon("download")
+									latest.json
+								</a>
+								<a class="btn dl-btn" href="/export/schema.json" download="ottrec_simplified.schema.json">schema.json</a>
+							</div>
+							<div class="data-dl-row">
+								<a class="btn btn-primary dl-btn" href="/export/latest.csv.zip" download="ottrec_simplified_latest.csv.zip">
+									@svgIcon("download")
+									latest.csv.zip
+								</a>
+								<a class="btn dl-btn" href="/export/schema.csv" download="ottrec_simplified.schema.csv">schema.csv</a>
+							</div>
+						</div>
+						<p id="preview">
+							Use this unless you need low-level scraped fields or full control over parsing. Also available as a single-page <a href="/preview">HTML preview</a>.
+						</p>
+						<div class="data-dl-foot">
+							<a href="/docs">Documentation →</a>
+						</div>
+					</section>
+					<section class="card data-dl-card" id="raw" aria-labelledby="raw-title">
+						<div class="data-dl-head">
+							<h3 id="raw-title">Raw dataset (v1)</h3>
+							<span class="data-dl-kind">Protobuf</span>
+						</div>
+						<p>
+							This format is designed to match the structure of the website as closely as possible with minimal processing and no assumptions. This make it more complex to use correctly, but preserves all information from the website.
+						</p>
+						<ul class="data-raw-list">
+							<li>
+								<a class="btn dl-chip" href="/v1/latest/pb" download="ottrec_raw_latest.pb">pb</a>
+								<span>Binary protobuf.</span>
+							</li>
+							<li>
+								<a class="btn dl-chip" href="/v1/latest/proto" download="ottrec_raw_latest.proto">proto</a>
+								<span>Protobuf schema.</span>
+							</li>
+							<li>
+								<a class="btn dl-chip" href="/v1/latest/json" download="ottrec_raw_latest.json">json</a>
+								<span>JSON protobuf. Intended for ad-hoc queries. Not stable.</span>
+							</li>
+							<li>
+								<a class="btn dl-chip" href="/v1/latest/textpb" download="ottrec_raw_latest.textpb">textpb</a>
+								<span>Text protobuf. Intended for manual inspection.</span>
+							</li>
+						</ul>
+						<div class="data-dl-foot">
+							<a href="/docs">Documentation →</a>
+						</div>
+					</section>
+				</div>
+			</section>
+			<section class="data-schema" id="schema" aria-labelledby="schema-title">
+				<div class="data-schema-head">
+					<h2 class="section-title" id="schema-title">Simplified dataset schema</h2>
+					<div class="schema-format" role="radiogroup" aria-labelledby="schema-format-label">
+						<span class="schema-format-label" id="schema-format-label">Format:</span>
+						<div class="seg-radio">
+							<label><input type="radio" name="schema-format" value="" checked/>All formats</label>
+							<label><input type="radio" name="schema-format" value="json"/>JSON</label>
+							<label><input type="radio" name="schema-format" value="csv"/>CSV</label>
+						</div>
+					</div>
+				</div>
+				<div class="schema-wrap">
+					<table class="schema">
+						<tbody>
+							for _, table := range dataSchema() {
+								<tr class="schema-table">
+									<th>
+										@dataSchemaName(table.dataSchemaField)
+									</th>
+									<th>{ table.Doc }</th>
+								</tr>
+								for _, col := range table.Columns {
+									<tr class="schema-column">
+										<th>
+											@dataSchemaName(col)
+										</th>
+										<td>{ col.Doc }</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<div class="data-grid data-grid-foot">
+				<section class="card data-text-card" id="license" aria-labelledby="license-title">
+					<h2 id="license-title">License &amp; attribution</h2>
+					<p>
+						This data has been scraped and redistributed with permission from the City of Ottawa, and can be used freely as long as the attribution text in the provided files is displayed where the data is used.
+					</p>
+					<p>
+						In addition to the required attribution text, you should include a prominent link to
+						<a href="https://ottrec.ca">https://ottrec.ca</a>
+						{ "if you use this data in an app or website." }
+					</p>
+					<p>
+						If you make something, I'm also always happy to hear about it and take a look, so feel free to send me an email.
+					</p>
+				</section>
+				<section class="card data-text-card" aria-labelledby="more-title">
+					<h2 id="more-title">More documentation</h2>
+					<a class="data-more-link" href="/docs">
+						<span class="data-more-title">Usage pitfalls &amp; REST API →</span>
+						<span class="data-more-desc">ETag polling, facility keys, error handling, cancellations, version specs, and /v1/ endpoints.</span>
+					</a>
+					<a class="data-more-link" href="/history">
+						<span class="data-more-title">Historical versions &amp; URL builder →</span>
+						<span class="data-more-desc">Build versioned download URLs (YYYY-MM-DD, latest-N) or browse the last { strconv.Itoa(maxVersions) } revisions.</span>
+					</a>
+				</section>
+			</div>
+		</main>
+		@dataFooter()
+	}
+}
+
+// dataSchemaName renders a schema table or column name in each format; the
+// format switcher on the homepage shows one of them.
+templ dataSchemaName(f dataSchemaField) {
+	<span data-format="">{ f.Name }</span>
+	<span data-format="json">{ f.JSON }</span>
+	<span data-format="csv">{ f.CSV }</span>
+}
+
+// dataCopyURL renders a URL as a link with a copy button (revealed by
+// data.ts).
+templ dataCopyURL(url string) {
+	<div class="code-box">
+		<a class="code-box-text" href={ templ.SafeURL(url) }>{ url }</a>
+		<button type="button" class="copy-btn" data-copy={ url } hidden>Copy URL</button>
+	</div>
+}
+
+templ DataDocs(params DataParams) {
+	@websitePage(websitePageMeta{
+		Base:      params.Base,
+		Path:      "docs",
+		Title:     "Docs & API - Ottawa Recreation Schedule Data",
+		Desc:      "Usage information and REST API reference for the City of Ottawa drop-in recreation schedule dataset including data updates, accuracy, correct usage, raw fields, and download URLs.",
+		NoSocial:  true,
+		BodyClass: "data-page data-docs",
+		TopNav:    dataHeader("docs", params.Latest.Updated),
+		CSS:       []*asset.Asset{static.DataCSS},
+	}) {
+		<main class="page data-docs-split">
+			<aside class="data-toc" aria-labelledby="data-toc-title">
+				<h2 class="visually-hidden" id="data-toc-title">On this page</h2>
+				<nav class="data-toc-links" data-scrollspy aria-labelledby="data-toc-title">
+					<p class="data-toc-group">Usage guide</p>
+					<a href="#doc-updates">Data updates</a>
+					<a href="#doc-keys">Facility keys</a>
+					<a href="#doc-accuracy">Accuracy &amp; cancellations</a>
+					<a href="#doc-raw-fields">Raw fields</a>
+					<p class="data-toc-group">REST API</p>
+					<a href="#api-specs">Version specs</a>
+					<a href="#api-export">Export endpoints</a>
+					<a href="#api-v1">Raw (v1) endpoints</a>
+				</nav>
+			</aside>
+			<div class="data-docs-main">
+				<header class="data-intro">
+					<h1>Usage &amp; API Reference</h1>
+					<p>
+						This page covers some common questions and pitfalls for using the data, and the API. Also see the <a href="/#schema">simplified dataset schema</a>{ " for more detailed information about the available fields." }
+					</p>
+				</header>
+				<section class="card data-doc-card" id="usage" aria-label="Usage guide">
+					<section id="doc-updates">
+						<h2>Data updates &amp; polling</h2>
+						<p>
+							I recommend polling for dataset updates every 10-60 minutes to ensure you catch updates soon after they occur. You can use standard ETag-based caching to avoid redownloading the same dataset. You should use a descriptive user-agent when fetching.
+						</p>
+					</section>
+					<section id="doc-keys">
+						<h2>Facility keys</h2>
+						<p>
+							Facilities are keyed by their URL. Obviously, this may change, but within a single dataset, you should use this for cross-referencing. If you need a stable identifier for a facility over time, you'll need to figure that out yourself. I personally use either the first part of the address, or a an accent-stripped and sluggified facility name.
+						</p>
+					</section>
+					<section id="doc-accuracy">
+						<h2>Accuracy, errors &amp; cancellations</h2>
+						<p>
+							This dataset is scraped and parsed from the city website in a deterministic manner using a carefully designed hand-written script to ensure all times on the website are included and valid, emitting errors for any potential issues. The city has made typos and mistakes in the website on a semi-regular basis. You should display the text in the "errors" field in the dataset, if any, to avoid silently missing relevant content. I check these daily and report them to the city when necessary.
+						</p>
+						<p>
+							In some cases, the StartTime/EndTime may be empty due to the time being unparseable. If this is the case, you should fall back to displaying the RawTime.
+						</p>
+						<p>
+							The city cancels drop-in sessions on a regular basis. Usually, they update the site at least a day before (occasionally, they don't post them at all), which will cause them to appear in the facility special-hours and/or the schedule group schedule-changes. If these are present, display them to the user.
+						</p>
+						<p>
+							Holiday schedules may overlap with time ranges of regular schedules. It is not possible to disambiguate them unambiguously, so do not try. Showing the schedule-changes or facility notifications/special-hours if present is the best way to notify users.
+						</p>
+						<p>
+							The ReservationRequired field errs on the side of being true if the city website is ambiguous. Keep this in mind if designing user interfaces around it.
+						</p>
+						<p>
+							I'm working on an extended dataset which labels portions of the special-hours/notifications/schedule-changes on a best-effort basis so ones not relevant to a specific instance of a session can be hidden to reduce the amount of warnings which would end up needing to be displayed. I'm already using this on the main ottrec website, but I still need to design a stable schema to expose this in a usable, non-error-prone, and future-proof way.
+						</p>
+					</section>
+					<section id="doc-raw-fields">
+						<h2>Raw fields</h2>
+						<p>
+							The raw fields in the dataset contain the raw text from the city website most of the other fields are derived from. They have minimal whitespace and unicode normalization applied, but are otherwise unchanged.
+						</p>
+						<p>
+							You may find it useful to use the raw fields internally for grouping or for displaying to the user. This is okay, but be warned that they may change (or be removed entirely) if the city changes the website structure, and do not attempt to parse them (any parseable information from them is already exposed in the other stable fields).
+						</p>
+					</section>
+				</section>
+				<section class="card data-doc-card" id="api" aria-label="REST API">
+					<section id="api-specs">
+						<div class="data-doc-head">
+							<h2>API: Version specs (<code class="api-param">:spec</code>)</h2>
+							<a class="data-link" href="/history#builder">Try the URL builder →</a>
+						</div>
+						<dl class="api-list">
+							<div class="api-item">
+								<dt>latest</dt>
+								<dd>Newest available data.</dd>
+							</div>
+							<div class="api-item">
+								<dt>latest-<span class="api-param">N</span></dt>
+								<dd>N versions before the newest available data.</dd>
+							</div>
+							<div class="api-item">
+								<dt><span class="api-param">YYYY</span>-<span class="api-param">MM</span></dt>
+								<dt><span class="api-param">YYYY</span>-<span class="api-param">MM</span>-<span class="api-param">DD</span></dt>
+								<dd>Newest available data at the end of the specified date.</dd>
+							</div>
+							<div class="api-item">
+								<dt><span class="api-param">ID</span></dt>
+								<dd>Canonical reference to a specific revision of the data.</dd>
+							</div>
+						</dl>
+					</section>
+					<section id="api-export">
+						<h2>API: Simplified export</h2>
+						<dl class="api-list">
+							<div class="api-item">
+								<dt><span class="api-method">GET</span> /export/schema.json</dt>
+								<dt><span class="api-method">GET</span> /export/schema.csv</dt>
+								<dd>
+									<p>The current schema for the simplified dataset.</p>
+									@dataCopyURL(params.Base + "export/schema.json")
+									@dataCopyURL(params.Base + "export/schema.csv")
+								</dd>
+							</div>
+							<div class="api-item">
+								<dt><span class="api-method">GET</span> /export/<span class="api-param">:spec</span>.json</dt>
+								<dt><span class="api-method">GET</span> /export/<span class="api-param">:spec</span>.csv.zip</dt>
+								<dd>
+									<p>Download a simplified dataset. Historical data may not be available beyond a cut-off date if the underlying data format changes too much.</p>
+									@dataCopyURL(params.Base + "export/latest.json")
+									@dataCopyURL(params.Base + "export/latest.csv.zip")
+								</dd>
+							</div>
+						</dl>
+						<p>
+							The API is stable, but the data schema is subject to change if required.
+						</p>
+						<p>
+							Cross-origin requests are allowed.
+						</p>
+					</section>
+					<section id="api-v1">
+						<h2>API: Raw (v1)</h2>
+						<dl class="api-list">
+							<div class="api-item">
+								<dt><span class="api-method">GET</span> /v1/<span class="api-opt">?limit=<span class="api-param">N</span></span><span class="api-opt">&amp;after=<span class="api-param">ID</span></span><span class="api-opt">&amp;revisions=<span class="api-param">true|false</span></span></dt>
+								<dd>
+									<p>A JSON array of available data, in descending order by date/revision. If <code>revisions</code> is not set to true, only the most recent revision for each date will be listed. The default and maximum per-page limit is subject to change. Each one is uniquely identified by the ID. The revision is incremented for every additional update to the data for a specific date. To get all items, call this endpoint repeatedly with the last ID on the previous page until an empty array is returned.</p>
+									<pre>{ `[{"id": string, "revision": integer,"updated": date-rfc3339}]` }</pre>
+									@dataCopyURL(params.Base + "v1/?limit=10")
+								</dd>
+							</div>
+							<div class="api-item">
+								<dt><span class="api-method">GET</span> /v1/<span class="api-param">:spec</span></dt>
+								<dt><span class="api-method">GET</span> /v1/<span class="api-param">:spec</span>/<span class="api-param">:format</span></dt>
+								<dd>
+									<p>Download a raw dataset in the specified format. Currently, the valid formats are proto, pb, textpb, or json.</p>
+									@dataCopyURL(params.Base + "v1/latest/pb")
+								</dd>
+							</div>
+						</dl>
+						<p>
+							If the protobuf schema changes in a way which breaks backwards/forwards-compatible decoding, a new /v2/ api will be introduced for data beyond that point.
+						</p>
+						<p>
+							Cross-origin requests are allowed.
+						</p>
+					</section>
+				</section>
+			</div>
+		</main>
+		@dataFooter()
+		<script src={ static.Path(static.ScrollSpyJS) } defer></script>
+		<script src={ static.Path(static.DataJS) } defer></script>
+	}
+}
+
+// dataSpecExample renders a version spec with its description and an example
+// simplified JSON download link.
+templ dataSpecExample(spec, desc, example string) {
+	<div class="api-item">
+		<dt>
+			{ children... }
+		</dt>
+		<dd>
+			<p>{ desc }</p>
+			<a class="code-box-text" href={ templ.SafeURL("/export/" + example + ".json") } rel="nofollow">{ "/export/" + example + ".json" }</a>
+		</dd>
+	</div>
+}
+
+templ DataHistory(params DataHistoryParams) {
+	{{ latestDate := localFormat(params.Latest.Updated, "2006-01-02") }}
+	@websitePage(websitePageMeta{
+		Base:      params.Base,
+		Path:      "history",
+		Title:     "History - Ottawa Recreation Schedule Data",
+		Desc:      "Download past snapshots of the City of Ottawa drop-in recreation schedule dataset, or get versioned download URLs by date, offset, or ID.",
+		NoSocial:  true,
+		BodyClass: "data-page data-history",
+		Updated:   params.Latest.Updated,
+		TopNav:    dataHeader("history", params.Latest.Updated),
+		CSS:       []*asset.Asset{static.DataCSS},
+	}) {
+		<main class="page data-history-main">
+			<header class="data-intro">
+				<h1>Historical Snapshots</h1>
+				<p>
+					Download past dataset revisions or get versioned URLs by date, offset, or canonical ID.
+				</p>
+			</header>
+			<section class="card data-panel" id="builder" aria-labelledby="builder-title" data-base={ strings.TrimSuffix(params.Base, "/") } data-latest-id={ params.Latest.ID } data-latest-date={ latestDate }>
+				<div class="data-panel-head">
+					<h2 id="builder-title">Version URL builder</h2>
+					<code class="spec-chip" id="builder-spec" hidden></code>
+				</div>
+				<div class="data-panel-body" id="builder-static">
+					<p>A version spec is used to select the snapshot to download in an <code>/export/</code> or <code>/v1/</code> URL (see the <a href="/docs#api-specs">API docs</a>):</p>
+					<dl class="api-list">
+						@dataSpecExample("latest", "Newest available data.", "latest") {
+							latest
+						}
+						@dataSpecExample("latest-N", "N versions before the newest available data.", "latest-1") {
+							latest-<span class="api-param">N</span>
+						}
+						@dataSpecExample("YYYY-MM-DD", "Newest available data at the end of the specified date.", latestDate) {
+							<span class="api-param">YYYY</span>-<span class="api-param">MM</span>-<span class="api-param">DD</span>
+						}
+						@dataSpecExample("YYYY-MM", "Newest available data at the end of the specified month.", latestDate[:7]) {
+							<span class="api-param">YYYY</span>-<span class="api-param">MM</span>
+						}
+						@dataSpecExample("ID", "Canonical reference to a specific revision of the data.", params.Latest.ID) {
+							<span class="api-param">ID</span>
+						}
+					</dl>
+				</div>
+				<div class="data-panel-body builder" id="builder-form" hidden>
+					<div class="builder-controls">
+						<div class="seg-radio builder-modes" role="group" aria-label="Version spec">
+							<button type="button" data-mode="date" aria-pressed="true">YYYY-MM-DD</button>
+							<button type="button" data-mode="month" aria-pressed="false">YYYY-MM</button>
+							<button type="button" data-mode="latest-n" aria-pressed="false">latest-N</button>
+							<button type="button" data-mode="latest" aria-pressed="false">latest</button>
+							<button type="button" data-mode="id" aria-pressed="false">Exact ID</button>
+						</div>
+						<label class="builder-field" data-for="date">
+							<span>Date (Ottawa time):</span>
+							<input class="input tabular-nums" type="date" id="b-date" value={ latestDate }/>
+						</label>
+						<label class="builder-field" data-for="month" hidden>
+							<span>Month:</span>
+							<input class="input tabular-nums" type="month" id="b-month" value={ latestDate[:7] } placeholder="YYYY-MM" pattern="[0-9]{4}-[0-9]{2}"/>
+						</label>
+						<label class="builder-field" data-for="latest-n" hidden>
+							<span>Versions back:</span>
+							<input class="input tabular-nums" type="number" id="b-n" value="1" min="1" max="500"/>
+						</label>
+						<span class="builder-field" data-for="latest" hidden>Always resolves to the newest snapshot.</span>
+						<label class="builder-field builder-field-id" data-for="id" hidden>
+							<span>Revision ID:</span>
+							<input class="input" type="text" id="b-id" value={ params.Latest.ID } spellcheck="false" autocomplete="off"/>
+						</label>
+					</div>
+					<div class="builder-links">
+						<a class="btn btn-primary dl-btn" rel="nofollow" data-template="/export/{}.json">
+							@svgIcon("download")
+							Simplified JSON
+						</a>
+						<a class="btn btn-primary dl-btn" rel="nofollow" data-template="/export/{}.csv.zip">
+							@svgIcon("download")
+							Simplified CSV.zip
+						</a>
+						<a class="btn dl-btn" rel="nofollow" data-template="/v1/{}/pb">Raw Protobuf (.pb)</a>
+						<a class="btn dl-btn" rel="nofollow" data-template="/v1/{}/json">Raw JSON</a>
+					</div>
+					<div class="code-box">
+						<code class="code-box-text" id="builder-curl"></code>
+						<button type="button" class="copy-btn" data-copy-from="builder-curl">Copy curl</button>
+					</div>
+				</div>
+			</section>
+			<section class="card data-panel" id="snapshots" aria-labelledby="snapshots-title">
+				<div class="data-panel-head">
+					<h2 id="snapshots-title">Recent versions <span class="data-panel-count tabular-nums" id="snapshots-count">(last { strconv.Itoa(len(params.Versions)) })</span></h2>
+					<label class="search-field hist-search" hidden>
+						@svgIcon("search")
+						<input class="input" type="search" id="hist-search" placeholder="Filter by date or ID…" aria-label="Filter snapshots" autocomplete="off"/>
+					</label>
+				</div>
+				<div class="table-scroll">
+					<table class="hist-table">
+						<thead>
+							<tr>
+								<th scope="col">Version</th>
+								<th scope="col">Simplified</th>
+								<th scope="col">Raw (v1)</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, ver := range params.Versions {
+								{{ label := localFormat(ver.Updated, "January 2, 2006") }}
+								{{ base := dataVersionFilename(ver) }}
+								<tr data-search={ strings.ToLower(label + " " + localFormat(ver.Updated, "2006-01-02") + " " + ver.ID) }>
+									<td class="hist-ver" title={ "ID: " + ver.ID }>
+										<span class="hist-date">{ label }</span>
+										if ver.Revision != 1 {
+											<span class="rev-badge">rev { strconv.Itoa(ver.Revision) }</span>
+										}
+										<div class="hist-id">
+											<code>{ ver.ID }</code>
+											<button type="button" class="hist-use" data-use-id={ ver.ID } hidden>use</button>
+										</div>
+									</td>
+									<td>
+										{{ base1 := "ottrec_simplified_" + base }}
+										<div class="hist-dl">
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/export/" + ver.ID + ".json") } download={ base1 + "_simplified.json" }>json</a>
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/export/" + ver.ID + ".csv.zip") } download={ base1 + "_simplified.csv.zip" }>csv</a>
+										</div>
+									</td>
+									<td>
+										{{ base2 := "ottrec_raw_" + base }}
+										<div class="hist-dl">
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/v1/" + ver.ID + "/proto") } download={ base2 + ".proto" }>proto</a>
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/v1/" + ver.ID + "/pb") } download={ base2 + ".pb" }>pb</a>
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/v1/" + ver.ID + "/textpb") } download={ base2 + ".textpb" }>textpb</a>
+											<a class="btn dl-chip" rel="nofollow" href={ templ.SafeURL("/v1/" + ver.ID + "/json") } download={ base2 + ".json" }>json</a>
+										</div>
+									</td>
+								</tr>
+							}
+							<tr class="hist-empty" id="hist-empty" hidden>
+								<td colspan="3"></td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+				<p class="data-panel-foot">
+					Showing the last { strconv.Itoa(len(params.Versions)) } versions. Use the <a href="/docs#api-v1">API</a> to access older data.
+				</p>
+			</section>
+		</main>
+		@dataFooter()
+		<script src={ static.Path(static.DataJS) } defer></script>
+	}
+}

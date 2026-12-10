@@ -1,300 +1,275 @@
 'use strict'
+import {quickTokens, quickMatch} from './quickfilter'
+import {openSessionModal, openFacilityNoticesModal, type ModalFacility} from './sessionmodal'
+import {decodeTodayData, searchTarget, ottawaNow, nowLabel, F, type Facility, type Session, type TodayData} from './todaydata'
+import {icon} from './icons'
+import clockIcon from './icons/clock.svg'
 
-import {quickTarget, quickTokens, quickMatch, type QuickTarget} from './quickfilter'
-import {createModal, type Modal} from './modal'
+// Enhancements for the category landing pages (/schedules/{slug}):
+//  - the today card: text and time filters, ended sessions hidden behind a
+//    panel button (live Ottawa time), the in-progress "Now" pill, the first
+//    rows shown with a "Show N more" panel button, and the session details
+//    modal (sessionmodal.ts)
+//  - starred facilities first in each area (starred.ts must load first)
+//  - the cancellations/notices lists collapsed to their first rows, and their
+//    rows opening the posted changes
+//  - incomplete-data rows opening the facility's notices and errors
+// The page is fully server-rendered; without JS every row shows.
 
-// Enhancements for the activity landing page's minimal today widget:
-//  - client-side filtering by facility/activity text and a start/end time window
-//  - past sessions hidden by default, with a note at the top of the list to
-//    show them (like the /today feed)
-//  - an expand toggle that makes the scroll box taller
-//  - opening the session warning/reservation modals (the same /api/changes,
-//    /api/errors, /api/reservations fragments the full /today page uses)
-//  - starred facilities first in the facilities section (starred.js must load
-//    before this script)
-// The list is server-rendered and works without JS; this only enhances it.
+type FacilityModalOpener = (slug: string, group?: string) => void
 
-// --- filtering + session states ---
+const facilityModal = () => (window as unknown as {ottrecFacilityModal?: FacilityModalOpener}).ottrecFacilityModal
 
-// session times are in minutes from midnight Ottawa time (same trick as
-// today.ts, since cached pages can't trust the client clock)
-function ottawaNowMinutes(): number {
-	const parts = new Intl.DateTimeFormat('en-GB', {
-		timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hour12: false,
-	}).formatToParts(new Date())
-	const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0)
-	return (get('hour') % 24) * 60 + get('minute')
+function plainClick(ev: MouseEvent): boolean {
+	return ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey
 }
 
-const list = document.getElementById('activity-today-list')
-if (list) {
-	const q = document.getElementById('activity-today-q') as HTMLInputElement | null
-	const from = document.getElementById('activity-today-from') as HTMLInputElement | null
-	const to = document.getElementById('activity-today-to') as HTMLInputElement | null
-	const noMatch = document.getElementById('activity-today-nomatch')
-	const count = document.getElementById('activity-today-count')
-	const clear = document.getElementById('activity-today-clear')
-	const nowBtn = document.getElementById('activity-today-now')
+const dataEl = document.getElementById('activity-today-data')
+const data: TodayData | null = dataEl ? decodeTodayData('activity-today-data') : null
 
-	// the filter inputs are server-hidden since they need JS
-	const filters = document.querySelector<HTMLElement>('.activity-today-filters')
-	if (filters) filters.hidden = false
-	// precompute each row's fuzzy-searchable target (activity + facility) and its
-	// time window, matching the /today feed's quick filter
+function modalFacility(slug: string, name: string): ModalFacility {
+	const f = data?.facs.find((f) => f.slug === slug)
+	return f
+		? {slug: f.slug, name: f.name, region: f.region, sector: f.sector, address: f.address, src: f.src}
+		: {slug, name}
+}
+
+// --- today card ---
+
+// upcoming sessions shown before the "Show N more" button (the server renders
+// every row)
+const SHOWN = 12
+
+const rowsEl = document.getElementById('cat-today-rows')
+if (data && rowsEl && data.days.length) {
+	const day = data.days[0]!
+	const q = document.getElementById('cat-today-q') as HTMLInputElement
+	const from = document.getElementById('cat-today-from') as HTMLInputElement
+	const to = document.getElementById('cat-today-to') as HTMLInputElement
+	const clear = document.getElementById('cat-today-clear')!
+	const countEl = document.getElementById('cat-today-count')!
+	const pastBar = document.getElementById('cat-past-bar')!
+	const pastBtn = document.getElementById('cat-past-btn')!
+	const none = document.getElementById('cat-today-none')!
+	const more = document.getElementById('cat-today-more')!
+	const card = document.getElementById('sec-today')!
+
+	document.getElementById('cat-today-filters')!.hidden = false
+	document.getElementById('cat-today-hint')!.hidden = false
+
 	interface Row {
-		li: HTMLLIElement
-		target: QuickTarget
-		start: number
-		end: number
+		el: HTMLElement
+		s: Session
+		nowPill: HTMLElement | null
 	}
-	const rows: Row[] = [...list.querySelectorAll<HTMLLIElement>('li')].map((li) => ({
-		li,
-		target: quickTarget((li.dataset['act'] || '') + ' ' + (li.dataset['fac'] || '')),
-		start: +(li.dataset['start'] || '0'),
-		end: +(li.dataset['end'] || '0'),
-	}))
+	const rows: Row[] = []
+	for (const el of rowsEl.querySelectorAll<HTMLElement>('.cr[data-s]')) {
+		const s = day.sessions[Number(el.dataset['s']!.split('.')[1])]
+		if (!s) continue
+		el.tabIndex = 0
+		rows.push({el, s, nowPill: null})
+	}
 
-	// "HH:MM" -> minutes from midnight, or null when empty/invalid
+	let showPast = false
+	let expanded = false
+
 	const parseTime = (v: string): number | null => {
 		const m = /^(\d{1,2}):(\d{2})$/.exec(v)
-		return m ? +m[1]! * 60 + +m[2]! : null
+		return m ? Number(m[1]) * 60 + Number(m[2]) : null
 	}
 
-	// past sessions are hidden by default, with a note at the top of the
-	// scroll box to show them (dimmed via the .past class, like the /today
-	// feed)
-	let showPast = false
-	const pastNote = document.createElement('p')
-	pastNote.className = 'today-past-note'
-	pastNote.hidden = true
-	const pastText = document.createElement('span')
-	const pastBtn = document.createElement('button')
-	pastBtn.type = 'button'
-	pastBtn.className = 'msym' // the expand/collapse chevron base (website.css)
-	const pastBtnLabel = document.createElement('span')
-	pastBtn.append(pastBtnLabel)
-	pastNote.append(pastText, pastBtn)
-	list.before(pastNote)
+	const apply = () => {
+		const now = ottawaNow()
+		const live = now.date === day.date
+		const tokens = quickTokens(q.value)
+		const fromMin = parseTime(from.value)
+		const toMin = parseTime(to.value)
+		const timed = fromMin !== null || toMin !== null
+		const filtering = tokens.length > 0 || timed
+
+		let matched = 0, past = 0, shown = 0, visible = 0
+		const vis: Row[] = []
+		for (const r of rows) {
+			const s = r.s
+			const isPast = live && s.end <= now.mins
+			const isNow = live && !isPast && s.start <= now.mins && !(s.flags & F.CANCELLED)
+			r.el.classList.toggle('cr-past', isPast)
+			if (isNow && !r.nowPill) {
+				r.nowPill = document.createElement('span')
+				r.nowPill.className = 'ind ind-now'
+				r.nowPill.textContent = 'Now'
+				// after "· special date", as on /today
+				;(r.el.querySelector('.cr-fixed') ?? r.el.querySelector('.cr-act'))!.after(r.nowPill)
+			} else if (!isNow && r.nowPill) {
+				r.nowPill.remove()
+				r.nowPill = null
+			}
+			let ok = (!tokens.length || quickMatch(searchTarget(s), tokens)) &&
+				(fromMin === null || s.end > fromMin) &&
+				(toMin === null || s.start < toMin)
+			if (ok) matched++
+			if (ok && isPast && !timed) {
+				past++
+				if (!showPast) ok = false
+			}
+			if (ok) vis.push(r)
+			else r.el.hidden = true
+		}
+		visible = vis.length
+		const capped = !filtering && !expanded && visible > SHOWN
+		vis.forEach((r, i) => {
+			r.el.hidden = capped && i >= SHOWN
+			if (!r.el.hidden) shown++
+		})
+
+		countEl.textContent = filtering
+			? matched + ' of ' + (rows.length === 1 ? '1 session' : rows.length + ' sessions')
+			: rows.length === 1 ? '1 session' : rows.length + ' sessions'
+		clear.hidden = !filtering
+
+		pastBar.hidden = past === 0
+		if (past) pastBtn.innerHTML = icon(clockIcon) +
+			`<span>${showPast ? 'Hide' : 'Show'} sessions before ${nowLabel(now.mins)}</span><span class="panel-btn-n">(${past})</span>`
+
+		none.hidden = shown > 0
+		none.textContent = past > 0 && !showPast
+			? 'All matching sessions for today have ended.'
+			: 'No sessions match your filter.'
+
+		more.hidden = filtering || visible <= SHOWN
+		more.textContent = expanded
+			? 'Show fewer sessions today'
+			: 'Show ' + (visible - SHOWN) + (visible - SHOWN === 1 ? ' more session today' : ' more sessions today')
+	}
+
+	for (const el of [q, from, to]) el.addEventListener('input', apply)
+	clear.addEventListener('click', () => {
+		q.value = from.value = to.value = ''
+		apply()
+		q.focus()
+	})
 	pastBtn.addEventListener('click', () => {
 		showPast = !showPast
 		apply()
 	})
-
-	const apply = () => {
-		const tokens = quickTokens(q?.value || '')
-		const fromMin = parseTime(from?.value || '')
-		const toMin = parseTime(to?.value || '')
-		// grey out sessions that have ended and tint the ones on now (the same
-		// classes the /today feed uses)
-		const now = ottawaNowMinutes()
-		let shown = 0
-		let past = 0
-		let pastHidden = 0
-		for (const r of rows) {
-			r.li.classList.remove('now', 'past')
-			const isPast = r.end <= now
-			if (isPast) r.li.classList.add('past')
-			else if (r.start <= now) r.li.classList.add('now')
-			let ok = true
-			if (tokens.length && !quickMatch(r.target, tokens)) ok = false
-			if (fromMin !== null && r.start < fromMin) ok = false
-			if (toMin !== null && r.end > toMin) ok = false
-			if (ok && isPast) {
-				past++
-				if (!showPast) {
-					ok = false
-					pastHidden++
-				}
-			}
-			r.li.hidden = !ok
-			if (ok) shown++
-		}
-		pastNote.hidden = past === 0
-		pastText.textContent = showPast
-			? 'Earlier sessions are greyed out.'
-			: past === 1
-				? '1 earlier session is hidden.'
-				: past + ' earlier sessions are hidden.'
-		pastBtnLabel.textContent = showPast ? 'Hide earlier sessions' : 'Show earlier sessions'
-		pastBtn.classList.toggle('open', showPast)
-		// hidden past sessions explain an otherwise empty list; don't claim no
-		// matches
-		if (noMatch) noMatch.hidden = shown !== 0 || pastHidden > 0
-		// the banner always shows the count; shown/total (and the clear button)
-		// only while a filter is active
-		const active = tokens.length > 0 || fromMin !== null || toMin !== null
-		if (count)
-			count.textContent = active
-				? shown + '/' + rows.length + ' sessions'
-				: rows.length + (rows.length === 1 ? ' session' : ' sessions')
-		if (clear) clear.hidden = !active
-	}
-
-	q?.addEventListener('input', apply)
-	from?.addEventListener('input', apply)
-	to?.addEventListener('input', apply)
-
-	const clearFilters = () => {
-		if (q) q.value = ''
-		if (from) from.value = ''
-		if (to) to.value = ''
+	more.addEventListener('click', () => {
+		expanded = !expanded
 		apply()
-	}
-
-	clear?.addEventListener('click', clearFilters)
-
-	// the Now button clears the time window and jumps back to the current
-	// session
-	nowBtn?.addEventListener('click', () => {
-		if (from) from.value = ''
-		if (to) to.value = ''
-		apply()
-		jumpToNow(true)
+		if (!expanded && card.getBoundingClientRect().top < 0) card.scrollIntoView()
 	})
 
-	// hide past sessions before the initial jump below
+	const sessionAt = (t: Element) => rows.find((r) => r.el === t.closest('.cr'))?.s
+
+	// the facility rows' "Next 7 days" link
+	const nextQuery = card.dataset['todayQuery']
+	const openSession = (s: Session) => openSessionModal({
+		date: day.weekday + ', ' + day.month,
+		time: s.time,
+		oldTime: s.oldTime,
+		activity: s.act,
+		facility: modalFacility(s.fac.slug, s.fac.name),
+		group: {key: s.group.key, title: s.group.title},
+		qual: s.qual,
+		flags: s.flags,
+		next: nextQuery ? {
+			href: '/today?f-fac=' + encodeURIComponent(s.fac.slug) + '&' + nextQuery,
+			label: 'Next 7 days at this ' + (card.dataset['venue'] || 'facility'),
+		} : undefined,
+	})
+
+	// the facility schedule, limited to the session group when all of the
+	// facility's sessions today are in one
+	const openFacility = (f: Facility) => {
+		const keys = new Set(day.sessions.filter((s) => s.fac === f).map((s) => s.group.key))
+		const open = facilityModal()
+		if (open) open(f.slug, keys.size === 1 ? [...keys][0] : undefined)
+		else location.href = '/schedules/facility/' + f.slug
+	}
+
+	rowsEl.addEventListener('click', (ev) => {
+		const t = ev.target as HTMLElement
+		const s = sessionAt(t)
+		if (!s) return
+		const link = t.closest<HTMLAnchorElement>('a')
+		if (link && (link.target === '_blank' || !plainClick(ev))) return
+		ev.preventDefault()
+		if (link?.classList.contains('cr-fac')) openFacility(s.fac)
+		else openSession(s)
+	})
+	rowsEl.addEventListener('keydown', (ev) => {
+		if (ev.key !== 'Enter' && ev.key !== ' ') return
+		const t = ev.target as HTMLElement
+		if (!t.classList.contains('cr')) return
+		ev.preventDefault()
+		const s = sessionAt(t)
+		if (s) openSession(s)
+	})
+
 	apply()
-
-	// don't retain filter values across reloads or bfcache restores
-	window.addEventListener('pageshow', clearFilters)
-}
-
-// --- scroll to now ---
-
-// start the list at the first visible session that hasn't ended yet, so the
-// visitor sees what's on now rather than this morning's sessions when earlier
-// ones are shown. The Now button re-runs this, skipping filtered-out rows.
-function jumpToNow(smooth?: boolean) {
-	const box = document.querySelector<HTMLElement>('.activity-today-scroll')
-	const items = box ? [...box.querySelectorAll<HTMLLIElement>('.today-session')] : []
-	if (!box || !items.length) return
-	const now = ottawaNowMinutes()
-	const visible = items.filter((li) => !li.hidden)
-	const target = visible.find((li) => +(li.dataset['end'] || '0') > now)
-	let top = 0
-	if (!target) {
-		top = box.scrollHeight // everything's over; show the evening
-	} else if (target !== visible[0]) {
-		// a sliver of the previous session stays visible under the shadow,
-		// reinforcing that the list scrolls
-		top = target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8
-	}
-	box.scrollTo({top, behavior: smooth ? 'smooth' : 'auto'})
-}
-jumpToNow()
-
-// --- expand toggle ---
-
-const scroll = document.querySelector<HTMLElement>('.activity-today-scroll')
-const expandBtn = document.getElementById('activity-today-expand')
-const expandLabel = expandBtn?.querySelector('.activity-today-expand-label')
-if (scroll && expandBtn) {
-	expandBtn.hidden = false // server-hidden since it needs JS
-	expandBtn.addEventListener('click', () => {
-		const expanded = scroll.classList.toggle('expanded')
-		expandBtn.setAttribute('aria-expanded', String(expanded))
-		if (expandLabel) expandLabel.textContent = expanded ? 'Collapse' : 'Expand'
+	// keep the ended/in-progress state current
+	setInterval(apply, 60_000)
+	// don't keep filter values across reloads or bfcache restores
+	window.addEventListener('pageshow', (ev) => {
+		if (!ev.persisted) return
+		q.value = from.value = to.value = ''
+		apply()
 	})
 }
 
-// --- sticky sidebar height ---
+// --- starred facilities first, on load only (a live re-sort would move rows
+// while reading) ---
 
-// the wide-layout sticky box (the sidebar aside, or the today section alone on
-// short screens where the map moves to the main column) should fill the
-// viewport below its current on-screen top, which starts under the navbars and
-// rises to the sticky offset as they scroll away. CSS alone can't express
-// that, so its fallback height just leaves room for the navbars; this measures
-// the real position and keeps the height exact.
-{
-	const boxes = [
-		document.querySelector<HTMLElement>('.activity-side'),
-		document.querySelector<HTMLElement>('.activity-today'),
-	].filter((el) => el !== null)
-	const mq = window.matchMedia('(min-width: 64rem)') // the wide-layout breakpoint
-	if (boxes.length) {
-		let raf = 0
-		const update = () => {
-			raf = 0
-			for (const el of boxes) el.style.height = ''
-			if (!mq.matches) return
-			const box = boxes.find((el) => getComputedStyle(el).position === 'sticky')
-			if (!box) return
-			const top = box.getBoundingClientRect().top
-			box.style.height = 'calc(100vh - ' + Math.max(0, top) + 'px - 1.5rem)'
-		}
-		const schedule = () => {
-			if (!raf) raf = requestAnimationFrame(update)
-		}
-		update()
-		window.addEventListener('scroll', schedule, {passive: true})
-		window.addEventListener('resize', schedule)
-		mq.addEventListener('change', schedule)
-	}
+for (const ul of document.querySelectorAll<HTMLElement>('.cat-fac-list')) {
+	const items = [...ul.querySelectorAll<HTMLElement>(':scope > li')]
+	const starred = (li: HTMLElement) => ottrecStarred.has(li.dataset['fac'] || '')
+	if (items.some(starred))
+		ul.append(...items.filter(starred), ...items.filter((li) => !starred(li)))
 }
 
-// --- starred facilities ---
+// --- cancellations and notices ---
 
-// move starred facilities to the front of each sector's list, on load only
-// (like the schedules pages; a live re-sort would jump the page mid-read)
-function sortStarred() {
-	for (const ul of document.querySelectorAll('.activity-sector ul')) {
-		const items = [...ul.querySelectorAll<HTMLElement>(':scope > li')]
-		const starred = (li: HTMLElement) => {
-			const slug = li.querySelector<HTMLElement>('[data-fac-star]')?.dataset['facStar']
-			return Boolean(slug && ottrecStarred.has(slug))
-		}
-		if (!items.some(starred)) continue
-		for (const li of [...items.filter(starred), ...items.filter((li) => !starred(li))]) ul.append(li)
+for (const list of document.querySelectorAll<HTMLElement>('.cat-change-list')) {
+	const btn = list.parentElement!.querySelector<HTMLButtonElement>('.cat-changes-more')
+	if (!btn) continue
+	const n = Number(list.dataset['shown'])
+	const noun = list.dataset['noun']!
+	const one = list.dataset['nounOne']!
+	const items = [...list.children] as HTMLElement[]
+	let open = false
+	const apply = () => {
+		items.forEach((li, i) => li.hidden = !open && i >= n)
+		btn.textContent = open ? 'Show fewer ' + noun : 'Show ' + (items.length - n) + ' more ' + (items.length - n === 1 ? one : noun)
+		btn.setAttribute('aria-expanded', String(open))
 	}
-}
-sortStarred()
-
-// --- warning / reservation modals ---
-
-let modal: Modal | null = null
-let token = 0
-
-async function openWarn(url: string) {
-	modal ??= createModal('today-modal', 'Details')
-	const t = ++token
-	modal.content.innerHTML = '<div class="today-modal-body"><p>Loading…</p></div>'
-	modal.open()
-	modal.content.scrollTop = 0
-	try {
-		const resp = await fetch(url)
-		if (!resp.ok) throw new Error('status ' + resp.status)
-		const html = await resp.text()
-		if (t !== token) return
-		modal.content.innerHTML = html
-		modal.content.scrollTop = 0
-	} catch {
-		if (t !== token) return
-		modal.content.innerHTML =
-			'<div class="today-modal-body"><p>Couldn’t load this. <a href="/today">Open the today page.</a></p></div>'
-	}
+	btn.hidden = false
+	btn.addEventListener('click', () => {
+		open = !open
+		apply()
+		if (!open && list.getBoundingClientRect().top < 0) list.scrollIntoView()
+	})
+	apply()
 }
 
-// modal openers carry data-warn/data-slug/data-group, mirroring the today
-// page: the session notice chips (links to the facility page as the no-JS
-// fallback) and the whole rows of the cancellations/notices lists. Plain
-// clicks open the modal; modified clicks keep the link behavior.
+// change rows open the posted text for their schedule group; incomplete-data
+// rows the facility's notices and errors. Links inside keep their behavior.
 document.addEventListener('click', (ev) => {
-	const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-warn]')
-	if (!btn) return
-	// a link or button nested inside (e.g. the facility link within a
-	// clickable row) keeps its own behavior
-	const inner = (ev.target as HTMLElement).closest('a, button')
-	if (inner && inner !== btn && btn.contains(inner)) return
-	if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return
-	ev.preventDefault()
-	const slug = encodeURIComponent(btn.dataset['slug'] || '')
-	const group = encodeURIComponent(btn.dataset['group'] || '')
-	const kind = btn.dataset['warn']
-	const url =
-		kind === 'errors'
-			? '/api/errors?facility=' + slug
-			: kind === 'reservations'
-				? '/api/reservations?facility=' + slug + '&group=' + group
-				: '/api/changes?facility=' + slug + '&group=' + group
-	openWarn(url)
+	const t = ev.target as HTMLElement
+	const row = t.closest<HTMLElement>('.cat-change, .facerrs-list > li')
+	if (!row || t.closest('a, button') || !plainClick(ev)) return
+	const slug = row.dataset['slug']!
+	const name = row.querySelector('a')?.textContent?.trim() || slug
+	if (row.classList.contains('cat-change'))
+		openFacilityNoticesModal({facility: modalFacility(slug, name), group: {key: row.dataset['group'] || '', title: row.dataset['groupTitle'] || ''}, kicker: row.dataset['dates'] || ''})
+	else
+		openFacilityNoticesModal({facility: modalFacility(slug, name)})
 })
+for (const row of document.querySelectorAll<HTMLElement>('.cat-change, .facerrs-list > li')) {
+	row.classList.add('clickable')
+	row.tabIndex = 0
+	row.addEventListener('keydown', (ev) => {
+		if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === row) {
+			ev.preventDefault()
+			row.click()
+		}
+	})
+}

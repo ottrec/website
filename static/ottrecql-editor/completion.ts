@@ -388,8 +388,8 @@ export function ottrecqlBadBrackets(): Extension {
         badBracketField,
         EditorView.baseTheme({
             '.cm-bad-bracket': {
-                backgroundColor: 'rgba(255, 80, 80, 0.2)',
-                borderBottom: '2px solid rgba(255, 80, 80, 0.8)',
+                backgroundColor: 'var(--tint-error, rgba(255, 80, 80, 0.2))',
+                borderBottom: '2px solid var(--error, rgba(255, 80, 80, 0.8))',
             },
         }),
     ]

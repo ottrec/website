@@ -9,8 +9,14 @@ import (
 	"github.com/ottrec/website/static"
 )
 
+// The /today page. The server renders one day of the feed in full (the
+// default view: chronological, all activities), with the f-* filters that
+// can be evaluated without the browser applied, plus a JSON island with the
+// whole week. static/today.ts hydrates from the island and renders the same
+// markup (static/todayrender.ts mirrors the row components here) for every
+// view and filter. Keep the two in sync.
 templ WebsiteTodayPage(params WebsiteTodayParams) {
-	{{ feed := buildTodayFeed(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), timeNow()) }}
+	{{ v := buildTodayView(params) }}
 	{{ css := []*asset.Asset{static.FacilityCSS, static.SearchCSS, static.TodayCSS} }}
 	{{ bodyClass := "today-page" }}
 	if params.Advanced {
@@ -21,238 +27,525 @@ templ WebsiteTodayPage(params WebsiteTodayParams) {
 		Base:       params.Base,
 		Path:       "today",
 		Title:      "Today - Ottawa Recreation Schedules",
-		Desc:       "A chronological feed of City of Ottawa drop-in recreation sessions happening now and over the next week, including schedule changes, filterable by facility, activity, weekday, and time.",
-		SocialDesc: "City of Ottawa drop-in recreation sessions on now and over the next week, including schedule changes and special hours.",
+		Desc:       "A chronological list of City of Ottawa drop-in recreation sessions happening now and over the next week, including schedule changes and cancellations, filterable by facility, activity, weekday, and time.",
+		SocialDesc: "City of Ottawa drop-in recreation sessions on now and over the next week, including schedule changes and cancellations.",
 		BodyClass:  bodyClass,
 		Nav:        "today",
 		Updated:    params.Data.Index().Updated(),
 		CSS:        css,
 	}) {
-		<main class="today-main">
-			<header class="page-header">
-				<h1>Upcoming sessions</h1>
-				<p>Browse upcoming drop-in recreation sessions for the current week. Select a day to view all drop-in sessions, and use the filters to narrow it down. Times are shown in Ottawa time. Only facilities with sessions during the current week are included.</p>
-			</header>
-			//@TempWarning(false)
-			{{ updated := params.Data.Index().Updated() }}
-			<p class="today-updated" role="note">
-				This data was last updated <time id="today-updated-time" datetime={ localRFC3339(updated) }>at { localFormat(updated, "Jan 2, 3:04 PM") }</time>. Check the official facility page before you go.
-			</p>
-			if params.Advanced {
-				@ottrecqlSearchForm("/today", `activity("lane sw") and time(18:00-21:00)`, params.Query, "/today", "Simple filters")
-				@schedulesQueryHelp()
-				<a class="today-tip msym" href={ templ.URL(advancedCrossHref("/schedules", params.Query)) }>
-					To compare full weekly schedules instead, run this query <span>on the schedules page</span>.
-				</a>
+		@todayShelf(v)
+		<main class="page today-main">
+			if v.Params.QueryError == "" {
+				@todayFeedCard(v)
+				@todayNotices(v)
 			}
-			<div class="today-filters" id="today-filters" hidden></div>
-			if !params.Advanced {
-				<a class="search-mode today-advanced-link" href="/today?advanced=1">Advanced search</a>
-			}
-			<div class="today-chips" id="today-chips"></div>
-			if !params.Advanced {
-				for _, cat := range ScheduleCategories {
-					<a class="today-tip msym" href={ templ.URL("/schedules/" + cat.Slug) } data-cat-tip={ cat.Name } hidden>
-						See the <span>{ cat.Name } activity page</span> { "for" } locations and cancellations at a glance.
-					</a>
-				}
-			}
-			if params.QueryError != "" {
-				<p class="query-error today-query-error">{ params.QueryError }</p>
-			}
-			<div class="today-board">
-				<div class="today-tabs" id="today-tabs" role="tablist" hidden></div>
-				<div class="today-feed" id="today-feed">
-					if params.QueryError == "" {
-						for _, day := range feed.Days {
-							<section class="today-day" data-date={ day.DateISO } data-wd={ strconv.Itoa(day.WdIndex) }>
-								<h2 class="today-day-head">
-									if day.Rel != "" {
-										<span class="rel">{ day.Rel }</span>
-									}
-									<span class="wd">{ day.Weekday }</span>
-									<span class="date">{ day.Month }</span>
-								</h2>
-								if day.Empty {
-									<p class="today-empty">No listed drop-in sessions.</p>
-								} else {
-									for _, hr := range day.Hours {
-										<section class="today-hour" data-hour={ strconv.Itoa(hr.Hour) }>
-											<h3 class="today-hour-head">{ hr.Label }</h3>
-											<ol class="today-sessions">
-												for _, s := range hr.Sessions {
-													<li
-														class={ "today-session", templ.KV("fixed", s.Fixed), templ.KV("cancelled", s.EnrichedCancelled), templ.KV("added", s.EnrichedAdded) }
-														data-slug={ s.Slug }
-														data-cats={ strconv.Itoa(s.Cats) }
-														data-start={ strconv.Itoa(s.Start) }
-														data-end={ strconv.Itoa(s.End) }
-													>
-														<span class="t-time">{ s.Time }</span>
-														if s.OldTime != "" {
-															// enrichment-derived: the published time struck out under a trimmed one
-															<span class="t-time-old">{ s.OldTime }</span>
-														}
-														<span class="t-act">{ s.Activity }</span>
-														<span class="t-fac">
-															<a class="t-fac-name" href={ templ.URL("/schedules/facility/" + s.Slug) } data-facility-modal={ s.Slug }>{ s.Facility }</a>
-															if s.Region != "" {
-																<span class="t-region">{ s.Region }</span>
-															}
-															@facStar(s.Slug)
-															<button type="button" class="t-fullsched" data-slug={ s.Slug } data-group={ s.GroupKey } data-source={ s.SourceURL } aria-haspopup="dialog">Full&nbsp;schedule</button>
-															if s.SourceURL != "" {
-																<a class="t-source" href={ templ.URL(s.SourceURL) } target="_blank" rel="noopener">official&nbsp;page</a>
-															}
-															if !params.Advanced {
-																<button type="button" class="t-exclude msym" data-exclude={ s.Slug } title={ "Hide " + s.Facility } aria-label={ "Hide " + s.Facility } hidden></button>
-															}
-														</span>
-														if s.Qual != "" || s.EnrichedOtherChanges {
-															<span class="t-qual">
-																{ s.Qual }
-																if s.EnrichedOtherChanges {
-																	// enrichment-derived: posted changes exist, but none were
-																	// placed in the feed window; opens the same changes modal
-																	// (facility page without JS)
-																	<a class="t-other-changes" href={ templ.URL("/schedules/facility/" + s.Slug) } data-warn="changes" data-slug={ s.Slug } data-group={ s.GroupKey } data-source={ s.SourceURL } aria-haspopup="dialog">(schedule changes for other dates)</a>
-																}
-															</span>
-														}
-														@todaySessionWarnings(s)
-														@todaySessionReservation(s)
-													</li>
-												}
-											</ol>
-										</section>
-									}
-								}
-							</section>
-						}
-					}
-				</div>
-				<p class="today-noresults" id="today-noresults" hidden><span id="today-noresults-msg">Nothing matches these filters on this day.</span> <button type="button" id="today-noresults-next" hidden></button> <button type="button" id="today-noresults-clear" hidden>Clear the filters</button></p>
-			</div>
-			@facilityErrorsSection(buildFacilityErrors(params.Filtered, MapFacilitySlugger(params.Data)), "today-facerrs")
 		</main>
+		<div class="toast" id="toast" role="status" hidden><span id="toast-msg"></span><button type="button" id="toast-undo">Undo</button></div>
 		@websiteFooter()
-		@templ.JSONScript("today-data", feed.JSON)
+		if v.Params.QueryError == "" {
+			@templ.JSONScript("today-data", v.Index.Island)
+		}
 		<script src={ static.Path(static.StarredJS) }></script>
 		if params.Advanced {
-			// enhances the query textarea into the CodeMirror editor before
-			// today.js runs (matching the schedules advanced search)
+			// enhances the query textarea into the CodeMirror editor
 			<script src={ static.Path(static.OttrecqlEditorJS) }></script>
 		}
-		<script src={ static.Path(static.TodayJS) }></script>
 		<script src={ static.Path(static.FacilityModalJS) }></script>
-	}
-}
-
-// todaySessionWarnings renders a warning line under a session for each caveat.
-// The see-schedule and holiday warnings (the former, stated outright by the
-// city, takes precedence) link straight to the official facility page; the
-// others are buttons that open a modal (fetched from /api/changes and
-// /api/errors). The added note, cancelled, scope-cancelled, changes, and
-// notice lines all open the same changes modal showing the posted text as
-// written. Scope-cancelled is the group/facility-wide "all drop-ins
-// cancelled" tier: red like cancelled (it deserves attention), but worded
-// softly and without the strike since the scope phrase was matched against
-// the group, not each activity.
-templ todaySessionWarnings(s todaySession) {
-	if s.EnrichedAdded {
-		// enrichment-derived
-		@todayWarnButton("added", "changes", s) {
-			if s.EnrichedAddedUncertain {
-				This session may have been added based on posted special hours or schedule changes. Click here for more information.
-			} else {
-				This session was added based on posted special hours or schedule changes. Click here for more information.
-			}
-		}
-	}
-	if s.EnrichedTimeChanged {
-		// enrichment-derived
-		@todayWarnButton("changed", "changes", s) {
-			The time for this session was changed based on posted special hours or schedule changes. Click here for more information.
-		}
-	}
-	if s.EnrichedSeeSchedule {
-		// enrichment-derived
-		<span class="t-warn holiday">
-			<span class="t-warn-ico msym" aria-hidden="true"></span>
-			if s.SourceURL != "" {
-				<a href={ templ.URL(s.SourceURL) } target="_blank" rel="noopener">A separate holiday or special event schedule is posted for this facility and may affect this time. Click here to check the official facility page.</a>
-			} else {
-				<span>A separate holiday or special event schedule is posted for this facility and may affect this time. Check the facility's official page.</span>
-			}
-		</span>
-	} else if s.Holiday {
-		// partly enrichment-affected: schema-derived, but suppressed when the
-		// enriched see-schedule warning shows instead
-		<span class="t-warn holiday">
-			<span class="t-warn-ico msym" aria-hidden="true"></span>
-			if s.SourceURL != "" {
-				<a href={ templ.URL(s.SourceURL) } target="_blank" rel="noopener">This time may be affected by holiday or special event schedules. Click here to check the official facility page.</a>
-			} else {
-				<span>This time may be affected by holiday or special event schedules. Check the facility's official page.</span>
-			}
-		</span>
-	}
-	if s.EnrichedCancelled {
-		// enrichment-derived
-		@todayWarnButton("cancelled", "changes", s) {
-			This session is marked as cancelled in the posted schedule changes. Click here for more information.
-		}
-	} else if s.EnrichedScopeCancelled {
-		// enrichment-derived
-		@todayWarnButton("scope-cancelled", "changes", s) {
-			This session may be affected by posted special hours or schedule changes. Click here for more information.
-		}
-	} else if s.Changes {
-		// partly enrichment-affected: enrichment scopes it to the feed window;
-		// without it, any posted schedule-changes block sets it
-		@todayWarnButton("changes", "changes", s) {
-			There are schedule changes posted for this facility. Click here for more information.
-		}
-	} else if s.EnrichedNotice {
-		// enrichment-derived
-		@todayWarnButton("notice", "changes", s) {
-			A notice is posted for this facility. Click here for more information.
-		}
-	}
-	if s.Incomplete {
-		@todayWarnButton("incomplete", "errors", s) {
-			Some data this facility could not be processed, so the times listed here may be incomplete. Click here for more information.
+		if v.Params.QueryError == "" {
+			<script src={ static.Path(static.TodayJS) }></script>
 		}
 	}
 }
 
-// todayWarnButton is the shared shell of the session warning lines that open a
-// modal: a t-warn link to the facility page carrying the modal-fetch attributes
-// (today.ts intercepts plain clicks and opens the modal instead; without JS it
-// navigates to the facility details), with the standard icon and the text as
-// children.
-templ todayWarnButton(kind, warn string, s todaySession) {
-	<a class={ "t-warn", kind } href={ templ.URL("/schedules/facility/" + s.Slug) } data-warn={ warn } data-slug={ s.Slug } data-group={ s.GroupKey } data-source={ s.SourceURL } aria-haspopup="dialog">
-		<span class="t-warn-ico msym" aria-hidden="true"></span>
-		<span>
-			{ children... }
-		</span>
-	</a>
+// todayHairline is a labeled hairline header with an optional link at the end.
+templ todayHairline(label, linkID, linkHref, linkLabel string) {
+	<div class="today-hairline">
+		<span class="today-hairline-label">{ label }</span>
+		<span class="today-hairline-rule" aria-hidden="true"></span>
+		if linkHref != "" {
+			<a class="today-hairline-link" id={ linkID } href={ templ.URL(linkHref) }>{ linkLabel }</a>
+		}
+	</div>
 }
 
-// todaySessionReservation renders the grey boxed note shown below the warnings
-// when the session's activity requires (or may require) a reservation. It opens
-// a modal (fetched from /api/reservations) listing the group's reservation
-// links.
-templ todaySessionReservation(s todaySession) {
-	if s.Reservations {
-		@todayWarnButton("t-resv", "reservations", s) {
-			if s.ResvDefinite {
-				This activity requires a reservation. Click here to register.
+// todayChipScroll wraps a chip row that scrolls sideways on narrow screens,
+// with the edge chevrons today.ts shows when it overflows.
+templ todayChipScroll(label string) {
+	<div class="chip-scroll">
+		<button type="button" class="chip-chev chip-chev-l" aria-label={ "Scroll " + label + " left" } hidden>
+			@svgIcon("chevron-left")
+		</button>
+		{ children... }
+		<button type="button" class="chip-chev chip-chev-r" aria-label={ "Scroll " + label + " right" } hidden>
+			@svgIcon("chevron-right")
+		</button>
+	</div>
+}
+
+templ todayShelf(v todayView) {
+	<section class="shelf today-shelf" aria-label="Filters">
+		<div class="page">
+			<h1 class="today-title">What's on</h1>
+			if v.Params.Advanced {
+				<p class="today-blurb">Build a custom view of the exact facilities, activities, and times you care about.</p>
+				<div class="today-advanced-bar">
+					@todayHairline("Advanced search", "simple-link", "/today", "Simple filters")
+					@ottrecqlSearchForm("/today", `activity("lane sw") and time(18:00-21:00)`, v.Params.Query, "/today", "Simple filters")
+					@schedulesQueryHelp()
+					if v.Params.QueryError != "" {
+						<p class="query-error today-query-error">{ v.Params.QueryError }</p>
+					}
+				</div>
 			} else {
-				This activity may require a reservation. Click here to register.
+				<p class="today-blurb">Tap any activity for notices and reservation details, or a facility name for the full schedule. Filters only show facilities and activities with sessions within the next 7 days.</p>
+				<div class="today-filters">
+					@todayHairline("Activity", "", "", "")
+					@todayChipScroll("categories") {
+						<nav class="chip-row cat-pills" id="cat-pills" aria-label="Activity categories">
+							for _, c := range v.Cats {
+								<a class={ "pill", "cat-pill", templ.KV("active", c.Active) } href={ templ.URL(c.Href) } { todayCurrent(c.Active)... } data-cat={ c.Label }>{ c.Label }</a>
+							}
+						</nav>
+					}
+					<form class="sub-tray" id="sub-tray" method="get" action="/today" hidden?={ v.Tray == nil }>
+						if v.Tray != nil {
+							@todayStateInputs(v)
+							@todayTrayChips(*v.Tray)
+						}
+					</form>
+					<div class="today-filter-head">
+						@todayHairline("Filter", "advanced-link", "/today?advanced=1", "Advanced search")
+					</div>
+					<div class="filter-row">
+						@todayWherePicker()
+						@todayWhenPicker()
+						<form class="today-search" action="/today" method="get" role="search">
+							<label class="search-field">
+								@svgIcon("search")
+								<input class="input" type="search" name="f-q" id="search-input" value={ v.State.Q } placeholder="Search activity, pool, area…" aria-label="Search activities and facilities" autocomplete="off"/>
+							</label>
+							if v.State.Cat >= 0 {
+								<input type="hidden" name="f-cat" value={ categoryNames()[v.State.Cat] }/>
+							}
+							if v.DayIdx > 0 {
+								<input type="hidden" name="f-day" value={ v.Day.DateISO }/>
+							}
+						</form>
+					</div>
+					<div class="active-pills" id="active-pills" hidden></div>
+				</div>
 			}
+		</div>
+	</section>
+}
+
+// todayStateInputs renders the current state as the hidden inputs of a GET
+// form with f-toggle-* submit buttons (todayrender.ts stateInputsHTML
+// mirrors it).
+templ todayStateInputs(v todayView) {
+	for _, p := range v.State.params(v.Feed) {
+		<input type="hidden" name={ p[0] } value={ p[1] }/>
+	}
+}
+
+// todayTrayChips renders the subtype exclusion chips (todayrender.ts trayHTML
+// mirrors it), inside the #sub-tray form.
+templ todayTrayChips(t todayTray) {
+	<div class="chip-row sub-chips" id="sub-chips">
+		<button type="submit" class={ "sub-toggle", templ.KV("active", t.Excluding) } name="f-toggle-xact-all" value="1" data-sub-toggle>{ t.Toggle }</button>
+		for _, c := range t.Chips {
+			<button type="submit" class={ "sub-chip", templ.KV("off", c.Excluded), templ.KV("zero", c.Count == 0 && !c.Excluded) } name="f-toggle-xact" value={ c.Name } data-sub={ c.Name } aria-pressed={ strconv.FormatBool(!c.Excluded) }><span class="sub-check" aria-hidden="true"></span><span class="sub-name">{ c.Name }</span><span class="sub-count">{ strconv.Itoa(c.Count) }</span></button>
 		}
+		if t.More != "" {
+			<button type="submit" class="sub-more" name="f-toggle-more" value="1" data-sub-more>{ t.More }</button>
+		}
+		if t.Fewer {
+			<button type="submit" class="sub-fewer" name="f-toggle-more" value="1" data-sub-fewer>Show fewer</button>
+		}
+	</div>
+}
+
+templ todayWherePicker() {
+	<div class="popover-anchor filter-anchor" id="where-anchor" hidden>
+		<button type="button" class="btn filter-btn" id="where-btn" aria-haspopup="dialog">
+			<span class="filter-btn-k">Where:</span><span class="filter-btn-v" id="where-label">Anywhere</span>@svgIcon("chevron-down")
+		</button>
+		<div class="popover where-panel" id="where-panel" role="dialog" aria-label="Where" hidden>
+			<div class="popover-head sheet-only">
+				<span class="popover-title">Where</span>
+				<button type="button" class="btn btn-subtle popover-done" data-popover-close>Done</button>
+			</div>
+			<div class="wp-section">
+				<div class="wp-head">
+					<span class="wp-label">Areas</span>
+					<button type="button" class="link-btn" id="where-reset">Reset where</button>
+				</div>
+				<div class="wp-areas" id="where-areas"></div>
+			</div>
+			<div class="wp-section">
+				<input class="input wp-search" type="search" id="fac-search" placeholder="Search individual locations…" aria-label="Search individual locations" autocomplete="off"/>
+				<div class="wp-scope">
+					<label class="wp-scope-label" id="fac-scope" hidden><input type="checkbox" id="fac-scope-toggle" checked/><span id="fac-scope-text"></span></label>
+					<span class="wp-count" id="fac-count"></span>
+				</div>
+			</div>
+			<div class="wp-list" id="fac-list"></div>
+		</div>
+	</div>
+}
+
+templ todayWhenPicker() {
+	<div class="popover-anchor filter-anchor" id="when-anchor" hidden>
+		<button type="button" class="btn filter-btn" id="when-btn" aria-haspopup="dialog">
+			<span class="filter-btn-k">When:</span><span class="filter-btn-v" id="when-label">Any time</span>@svgIcon("chevron-down")
+		</button>
+		<div class="popover when-panel" id="when-panel" role="dialog" aria-label="When" hidden>
+			<div class="popover-head sheet-only">
+				<span class="popover-title">When</span>
+				<button type="button" class="btn btn-subtle popover-done" data-popover-close>Done</button>
+			</div>
+			<div class="when-presets" id="when-presets">
+				<button type="button" data-when=""><span>Any time</span></button>
+				<button type="button" data-when="morning"><span>Morning</span><span class="when-sub">before 12pm</span></button>
+				<button type="button" data-when="afternoon"><span>Afternoon</span><span class="when-sub">12 to 5pm</span></button>
+				<button type="button" data-when="evening"><span>Evening</span><span class="when-sub">after 5pm</span></button>
+			</div>
+			<div class="when-custom">
+				<div class="wp-head">
+					<span class="wp-label">Custom hours</span>
+					<button type="button" class="link-btn" id="when-clear" hidden>Clear</button>
+				</div>
+				<div class="when-grid">
+					<label><span>From</span><input class="input" type="time" id="when-from"/></label>
+					<label><span>To</span><input class="input" type="time" id="when-to"/></label>
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+templ todayFeedCard(v todayView) {
+	if v.Params.Advanced {
+		<p class="today-tip" id="today-tip">
+			<a href={ templ.URL(advancedCrossHref("/schedules", v.Params.Query)) }>To compare full weekly schedules instead, run this query <span>on the schedules page</span> →</a>
+		</p>
+	} else if v.CatTip != nil {
+		<p class="today-tip" id="today-tip">
+			<a href={ templ.URL("/schedules/" + v.CatTip.Slug) }>See the <span>{ v.CatTip.Name } activity page</span> { "for locations and cancellations at a glance" } →</a>
+		</p>
+	} else {
+		<p class="today-tip" id="today-tip" hidden></p>
+	}
+	<button type="button" class="stale-banner" id="stale-banner" hidden>
+		@svgIcon("warning")
+		<span class="stale-text"><strong>Page may be out of date.</strong> <span id="stale-reason"></span></span>
+		<span class="stale-reload">Reload</span>
+	</button>
+	<div class="feed-card" id="feed-card">
+		<div class="day-tabs-wrap">
+			<nav class="day-tabs" id="day-tabs" role="tablist" aria-label="Days">
+				for _, t := range v.Tabs {
+					<a class={ "day-tab", templ.KV("active", t.Active), templ.KV("dim", t.Dim) } role="tab" aria-selected={ strconv.FormatBool(t.Active) } href={ templ.URL(t.Href) } data-day={ strconv.Itoa(t.Idx) }><span class="dt-wd">{ t.Wd }</span><span class="dt-date">{ t.Date }</span></a>
+				}
+				<a class="day-tab day-tab-all" role="tab" aria-selected="false" href={ templ.URL(v.allDaysHref()) } data-day="all" hidden><span class="dt-wd">All</span><span class="dt-date">7 days</span></a>
+			</nav>
+		</div>
+		<div class="feed-body">
+			<div class="feed-toolbar">
+				<span class="feed-summary" id="result-summary" aria-live="polite">{ v.todaySummary() }</span>
+				<div class="feed-tools" id="feed-tools" hidden>
+					<select class="input feed-sort" id="loc-sort" aria-label="Sort locations" hidden>
+						<option value="">Group by area</option>
+						<option value="soonest">Soonest next</option>
+						<option value="alpha">A–Z</option>
+					</select>
+					<div class="segmented" role="group" aria-label="Layout">
+						<button type="button" id="view-loc" aria-pressed="false">By location</button>
+						<button type="button" id="view-chrono" aria-pressed="true">Chronological</button>
+					</div>
+					@todayLegend()
+					if len(v.Errors) > 0 {
+						@todayErrorsPicker(v.Errors)
+					}
+				</div>
+			</div>
+			<div class="past-bar" id="past-bar" hidden><button type="button" class="panel-btn" id="past-btn"></button></div>
+			<form class="special-bars" id="special-bars" method="get" action="/today" hidden?={ len(v.Bars) == 0 }>
+				if len(v.Bars) > 0 {
+					@todayStateInputs(v)
+				}
+				for _, b := range v.Bars {
+					<button type="submit" class={ "special-bar", templ.KV("expanded", b.Expanded) } name="f-toggle-expand" value={ b.Key } data-special={ b.Key } aria-expanded={ strconv.FormatBool(b.Expanded) }>
+						<span class="sb-title">{ b.Label } <span class="sb-meta">({ b.Meta })</span></span>
+						if b.Summary != "" {
+							<span class="sb-list">{ b.Summary }</span>
+						}
+					</button>
+				}
+			</form>
+			<div class="feed" id="feed">
+				@todayChronoDay(v)
+			</div>
+		</div>
+	</div>
+}
+
+// todayChronoDay renders the rendered day in the chronological view
+// (todayrender.ts chronoHTML mirrors it).
+templ todayChronoDay(v todayView) {
+	if v.Empty != nil {
+		<div class="feed-empty">
+			<p>{ v.Empty.Message }</p>
+			<div class="feed-empty-actions">
+				if v.Empty.AllCats != "" {
+					<a class="btn btn-primary" href={ templ.URL(v.Empty.AllCatsHref) } data-act="allcats">{ v.Empty.AllCats }</a>
+				}
+				if v.Empty.Next != "" {
+					<a href={ templ.URL(v.Empty.NextHref) } data-act="next">{ v.Empty.Next }</a>
+				}
+				<a href={ templ.URL(v.Empty.ResetHref) } data-act="reset">Reset filters</a>
+			</div>
+		</div>
+	} else {
+		<div class="chrono">
+			<h2 class="visually-hidden">{ todayDayHeading(v.Day) }</h2>
+			for _, h := range v.Hours {
+				<section class="hr">
+					<h3 class="hr-label">{ h.Label }</h3>
+					<div class="hr-rows">
+						for _, r := range h.Rows {
+							@todayRow(v.DayIdx, r, v.Params.Advanced, v.Index.FacBy[r.S.Slug].SourceURL)
+						}
+					</div>
+				</section>
+			}
+		</div>
+	}
+}
+
+// todayRow renders a chronological session row (todayrender.ts rowHTML
+// mirrors it). Without JS, the indicator pills link to the facility page
+// (holiday ones to the official page); today.ts opens the session details
+// instead.
+templ todayRow(day int, r todayViewRow, advanced bool, src string) {
+	{{ primary, secondary := todayIndicators(r.Flags) }}
+	{{ fhref := todayFacilityHref(r.S.Slug) }}
+	{{ tone := todayRowTone(r.Flags) }}
+	<div class={ "cr", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
+		<div class="cr-when">
+			<span class="cr-time">{ r.S.Time }</span>
+			if r.S.OldTime != "" {
+				<s class="cr-old">{ r.S.OldTime }</s>
+			}
+		</div>
+		<div class="cr-main">
+			<div class="cr-line">
+				<span class="cr-act">{ r.S.Activity }</span>
+				if r.S.Fixed {
+					<span class="cr-fixed">· special date</span>
+				}
+				for _, ind := range primary {
+					@todayIndicatorPill(ind, fhref, src)
+				}
+			</div>
+			<div class="cr-meta">
+				<a class="cr-fac" href={ templ.URL(fhref) }>{ r.S.Facility }</a>
+				@facStar(r.S.Slug)
+				if r.S.Region != "" {
+					<span>· { r.S.Region }</span>
+				}
+				if advanced && r.S.Qual != "" {
+					<span class="cr-qual">· { r.S.Qual }</span>
+				}
+				if r.Flags&todayFOtherChanges != 0 {
+					<a class="cr-other" href={ templ.URL(fhref) }>(schedule changes for other dates)</a>
+				}
+			</div>
+		</div>
+		if len(secondary) > 0 || advanced {
+			<div class="cr-side">
+				for _, ind := range secondary {
+					@todayIndicatorPill(ind, fhref, src)
+				}
+				if advanced {
+					if src != "" {
+						<a class="cr-src" href={ templ.URL(src) } target="_blank" rel="noopener">Ottawa.ca ↗</a>
+					}
+					<button type="button" class="cr-hide" data-hide hidden>Hide</button>
+				}
+			</div>
+		}
+	</div>
+}
+
+// todayRowCompact is the one-line row of the category pages' today card: time,
+// activity, every indicator, then the facility.
+templ todayRowCompact(day int, r todayViewRow, src string) {
+	{{ primary, secondary := todayIndicators(r.Flags) }}
+	{{ fhref := todayFacilityHref(r.S.Slug) }}
+	{{ tone := todayRowTone(r.Flags) }}
+	<div class={ "cr", "cr-compact", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
+		<span class="cr-time">{ r.S.Time }</span>
+		if r.S.OldTime != "" {
+			<s class="cr-old">{ r.S.OldTime }</s>
+		}
+		<span class="cr-act">{ r.S.Activity }</span>
+		if r.S.Fixed {
+			<span class="cr-fixed">· special date</span>
+		}
+		for _, ind := range primary {
+			@todayIndicatorPill(ind, fhref, src)
+		}
+		for _, ind := range secondary {
+			@todayIndicatorPill(ind, fhref, src)
+		}
+		<a class="cr-fac star-marker" href={ templ.URL(fhref) } data-fac-starred={ r.S.Slug }>{ r.S.Facility }</a>
+	</div>
+}
+
+templ todayIndicatorPill(ind todayIndicator, fhref, src string) {
+	if ind.External && src != "" {
+		<a class={ "ind", ind.Class } href={ templ.URL(src) } target="_blank" rel="noopener" title={ ind.Title }>{ ind.Label } ↗</a>
+	} else if ind.External {
+		<span class={ "ind", ind.Class } title={ ind.Title }>{ ind.Label }</span>
+	} else {
+		<a class={ "ind", ind.Class } href={ templ.URL(fhref) } title={ ind.Title }>{ ind.Label }</a>
+	}
+}
+
+templ todayLegend() {
+	<div class="popover-anchor">
+		<button type="button" class="btn btn-subtle tool-btn" id="legend-btn" aria-haspopup="dialog">
+			@svgIcon("info")
+			<span>Legend</span>
+		</button>
+		<div class="popover popover-end legend-panel" id="legend-panel" role="dialog" aria-label="Icon legend" hidden>
+			<div class="popover-head">
+				<span class="popover-title">Legend</span>
+				<button type="button" class="btn btn-subtle popover-done" data-popover-close>Done</button>
+			</div>
+			<ul class="legend-list">
+				<li><span class="lg-ico"><span class="now-dot"></span></span><span><strong>Now</strong>, currently in progress</span></li>
+				<li>
+					<span class="lg-ico lg-err">
+						@svgIcon("warning")
+					</span><span><strong>Cancelled / Holiday / Closure</strong></span>
+				</li>
+				<li>
+					<span class="lg-ico lg-warn">
+						@svgIcon("warning")
+					</span><span><strong>Schedule changes</strong> posted</span>
+				</li>
+				<li>
+					<span class="lg-ico lg-ok">
+						@svgIcon("info")
+					</span><span><strong>Added / Time changed</strong></span>
+				</li>
+				<li>
+					<span class="lg-ico lg-resv">
+						@svgIcon("calendar-check")
+					</span><span><strong>Reservation required</strong></span>
+				</li>
+				<li>
+					<span class="lg-ico lg-muted">
+						@svgIcon("calendar-question")
+					</span><span><strong>May require reservation</strong></span>
+				</li>
+				<li>
+					<span class="lg-ico lg-muted">
+						@svgIcon("info")
+					</span><span><strong>Facility notice</strong> posted</span>
+				</li>
+				<li>
+					<span class="lg-ico lg-muted">
+						@svgIcon("warning")
+					</span><span><strong>May be incomplete</strong> (parse error)</span>
+				</li>
+			</ul>
+			<p class="legend-foot">Click any session or badge to read the original text for cancellations, schedule changes, and notices.</p>
+		</div>
+	</div>
+}
+
+templ todayErrorsPicker(items []facilityErrorItem) {
+	<div class="popover-anchor">
+		<button type="button" class="btn btn-subtle tool-btn" id="errors-btn" aria-haspopup="dialog">
+			@svgIcon("warning")
+			<span>Incomplete data</span>
+			<span class="tool-count">({ strconv.Itoa(len(items)) })</span>
+		</button>
+		<div class="popover popover-end errors-panel" id="errors-panel" role="dialog" aria-label="Incomplete data" hidden>
+			<div class="popover-head">
+				<span class="popover-title">Incomplete data</span>
+				<button type="button" class="btn btn-subtle popover-done" data-popover-close>Done</button>
+			</div>
+			<p class="errors-intro">Some information for these facilities couldn't be extracted automatically, and may be incomplete or missing. Click a facility for details.</p>
+			<div class="errors-list">
+				for _, it := range items {
+					<a class="errors-row" href={ templ.URL(todayFacilityHref(it.Slug)) } data-err-slug={ it.Slug }>
+						<span class="errors-main">
+							<span class="errors-name">{ it.Facility }</span>
+							<span class="errors-first">{ it.Errors[0] }</span>
+						</span>
+						<span class="errors-n">{ todayCount(len(it.Errors), "note", "notes") }</span>
+					</a>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+// todayNotices renders the posted text behind the rendered day's
+// cancellations and changes, verbatim, collapsed by default.
+templ todayNotices(v todayView) {
+	if len(v.Notices) > 0 {
+		<details class="today-notices" id="today-notices" data-day={ v.Day.DateISO }>
+			<summary>{ v.noticesLabel() }</summary>
+			<div class="tn-body">
+				<p class="tn-intro">Original cancellations, schedule changes, and notices text for the facilities with cancelled, changed, or added sessions on the selected day.</p>
+				for _, f := range v.Notices {
+					<section class="tn-fac">
+						<h3><a href={ templ.URL(todayFacilityHref(f.Slug)) }>{ f.Name }</a></h3>
+						for _, g := range f.Groups {
+							<div class="tn-box">
+								<h4>
+									Schedule changes
+									if g.Title != "" {
+										<span class="tn-grp">· { g.Title }</span>
+									}
+								</h4>
+								<div class="ott-html">
+									@rawScrapedHTML(g.Changes)
+								</div>
+							</div>
+						}
+						if f.Notifications != "" {
+							<div class="tn-box">
+								<h4>Notifications</h4>
+								<div class="ott-html">
+									@rawScrapedHTML(f.Notifications)
+								</div>
+							</div>
+						}
+						if f.SpecialHours != "" {
+							<div class="tn-box">
+								<h4>Special hours</h4>
+								<div class="ott-html">
+									@rawScrapedHTML(f.SpecialHours)
+								</div>
+							</div>
+						}
+						if f.SourceURL != "" {
+							<p class="tn-src"><a href={ templ.URL(f.SourceURL) } target="_blank" rel="noopener">Official facility page ↗</a></p>
+						}
+					</section>
+				}
+				if n := v.NoticesN - len(v.Notices); n > 0 {
+					<p class="tn-more">{ todayCount(n, "more facility has", "more facilities have") } posted changes. See the <a href="/schedules">full schedules</a>.</p>
+				}
+			</div>
+		</details>
 	}
 }
 
@@ -264,95 +557,139 @@ type WebsiteTodayReservationsParams struct {
 }
 
 // WebsiteTodayReservations is the HTML fragment fetched for the "reservation
-// required" modal: the facility/group name and the group's reservation links,
-// with a link to the official page at the bottom.
+// required" details: the facility/group name and the group's reservation
+// links, with a link to the official page at the bottom. The session details
+// modal (sessionmodal.ts) uses the .dm-links/.dm-empty part.
 templ WebsiteTodayReservations(params WebsiteTodayReservationsParams) {
 	{{ fac := params.Facility }}
-	<div class="today-modal-body">
-		<h2>{ fac.GetName() }</h2>
+	<div class="dm-frag">
+		<h2 class="dm-frag-title">{ fac.GetName() }</h2>
 		if params.HasGroup {
 			if t := strings.TrimSpace(params.Group.GetTitle()); t != "" {
-				<p class="today-modal-lead">{ t }</p>
+				<p class="dm-frag-lead">{ t }</p>
 			}
 		}
 		if params.HasGroup && hasReservationLinks(params.Group) {
-			<section>
+			<section class="dm-box">
 				<h3>Reservations</h3>
-				<ul class="today-modal-links">
+				<ul class="dm-links">
 					for u := range params.Group.GetReservationLinks() {
-						<li><a href={ templ.URL(u.URL) } target="_blank" rel="noopener">{ u.Label }</a></li>
+						<li><a href={ templ.URL(u.URL) } target="_blank" rel="noopener">{ u.Label } ↗</a></li>
 					}
 				</ul>
 			</section>
 		} else {
-			<p class="today-modal-empty">No registration links were found on the facility page. Check the official facility page for more details.</p>
+			<p class="dm-empty">No registration links were found on the facility page. Check the official facility page for more details.</p>
 		}
-		@todayModalSource(fac.GetSourceURL())
+		@todayFragSource(fac.GetSourceURL())
 	</div>
 }
 
-// WebsiteTodayErrors is the HTML fragment fetched for the "possibly incomplete"
-// modal: the facility's scrape errors, with a link to the official page.
+// WebsiteTodayErrors is the HTML fragment fetched for the "possibly
+// incomplete" details: the facility's scrape errors, with a link to the
+// official page.
 templ WebsiteTodayErrors(fac ottrecidx.FacilityRef) {
-	<div class="today-modal-body">
-		<h2>{ fac.GetName() }</h2>
-		<p class="today-modal-lead">Some information for this facility couldn't be read automatically, so the listing here may be incomplete. Check the official facility page for more details.</p>
+	<div class="dm-frag">
+		<h2 class="dm-frag-title">{ fac.GetName() }</h2>
+		<p class="dm-frag-lead dm-errors-lead">Some information for this facility couldn't be extracted automatically, so this list may be incomplete. Check the official facility page for more details.</p>
 		if hasFacilityErrors(fac) {
-			<ul class="today-modal-errors">
+			<ul class="dm-errors">
 				for e := range fac.GetErrors() {
 					<li>{ e }</li>
 				}
 			</ul>
 		} else {
-			<p class="today-modal-empty">No specific errors are recorded.</p>
+			<p class="dm-empty">No specific errors are recorded.</p>
 		}
-		@todayModalSource(fac.GetSourceURL())
+		@todayFragSource(fac.GetSourceURL())
 	</div>
 }
 
 // WebsiteTodayChangesParams is the data for the schedule-changes modal fragment.
 type WebsiteTodayChangesParams struct {
-	Facility ottrecidx.FacilityRef
-	Group    ottrecidx.ScheduleGroupRef
-	HasGroup bool
+	Facility  ottrecidx.FacilityRef
+	Group     ottrecidx.ScheduleGroupRef
+	HasGroup  bool
+	AllGroups bool // every group's schedule changes instead of Group's
 }
 
-// WebsiteTodayChanges is the HTML fragment fetched for the "schedule changes"
-// modal: the group's schedule-changes plus the facility's notifications and
-// special hours, with a link to the official page at the bottom.
+// WebsiteTodayChanges is the HTML fragment fetched for the posted changes
+// details: the group's schedule changes plus the facility's notifications and
+// special hours, verbatim, with a link to the official page at the bottom.
 templ WebsiteTodayChanges(params WebsiteTodayChangesParams) {
 	{{ fac := params.Facility }}
-	<div class="today-modal-body">
-		<h2>{ fac.GetName() }</h2>
+	<div class="dm-frag">
+		<h2 class="dm-frag-title">{ fac.GetName() }</h2>
+		{{ title := "" }}
 		if params.HasGroup {
-			if t := strings.TrimSpace(params.Group.GetTitle()); t != "" {
-				<p class="today-modal-lead">{ t }</p>
+			{{ title = strings.TrimSpace(params.Group.GetTitle()) }}
+			if title != "" {
+				<p class="dm-frag-lead">{ title }</p>
 			}
 			if h := strings.TrimSpace(params.Group.GetScheduleChangesHTML()); h != "" {
-				<section>
-					<h3>Schedule changes</h3>@rawScrapedHTML(h)
+				<section class="dm-box">
+					<h3>
+						Schedule changes
+						if title != "" {
+							<span class="dm-grp">· { title }</span>
+						}
+					</h3>
+					<div class="ott-html">
+						@rawScrapedHTML(h)
+					</div>
 				</section>
 			}
 		}
+		if params.AllGroups {
+			for grp := range fac.ScheduleGroups() {
+				if h := strings.TrimSpace(grp.GetScheduleChangesHTML()); h != "" {
+					<section class="dm-box">
+						<h3>
+							Schedule changes
+							if t := strings.TrimSpace(grp.GetTitle()); t != "" {
+								<span class="dm-grp">· { t }</span>
+							}
+						</h3>
+						<div class="ott-html">
+							@rawScrapedHTML(h)
+						</div>
+					</section>
+				}
+			}
+		}
 		if h := strings.TrimSpace(fac.GetNotificationsHTML()); h != "" {
-			<section>
-				<h3>Notifications</h3>@rawScrapedHTML(h)
+			<section class="dm-box">
+				<h3>Notifications</h3>
+				<div class="ott-html">
+					@rawScrapedHTML(h)
+				</div>
 			</section>
 		}
 		if h := strings.TrimSpace(fac.GetSpecialHoursHTML()); h != "" {
-			<section>
-				<h3>Special hours</h3>@rawScrapedHTML(h)
+			<section class="dm-box">
+				<h3>Special hours</h3>
+				<div class="ott-html">
+					@rawScrapedHTML(h)
+				</div>
 			</section>
 		}
-		if !todayHasChangesContent(fac, params.Group, params.HasGroup) {
-			<p class="today-modal-empty">No additional details are posted.</p>
+		if !todayHasChangesContent(fac, params.Group, params.HasGroup) && !(params.AllGroups && todayHasGroupChanges(fac)) {
+			<p class="dm-empty">No schedule changes, notifications, or special hours are currently posted for this facility.</p>
 		}
-		@todayModalSource(fac.GetSourceURL())
+		@todayFragSource(fac.GetSourceURL())
 	</div>
 }
 
-// todayModalSource renders the official-page link shown at the bottom of every
-// today modal.
+// todayFragSource renders the official-page link at the bottom of a details
+// fragment.
+templ todayFragSource(sourceURL string) {
+	if sourceURL != "" {
+		<p class="dm-frag-src"><a href={ templ.URL(sourceURL) } target="_blank" rel="noopener">View the official facility page on the City of Ottawa website</a></p>
+	}
+}
+
+// todayModalSource renders the official-page link shown at the bottom of the
+// facility modal and map popups.
 templ todayModalSource(sourceURL string) {
 	if sourceURL != "" {
 		<p class="today-modal-source"><a href={ templ.URL(sourceURL) } target="_blank" rel="noopener">View the official facility page on the City of Ottawa website</a></p>

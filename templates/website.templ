@@ -33,6 +33,8 @@ type websitePageMeta struct {
 	TopNav      templ.Component     // overrides the default topnav (the data site)
 	CSS         []*asset.Asset      // page stylesheets, linked after the shared website.css
 	Breadcrumbs []websiteBreadcrumb // BreadcrumbList JSON-LD trail (nil to omit)
+	LD          []any               // additional standalone JSON-LD objects, marshaled after the WebPage graph
+	NoHeadExtra bool                // omit the injected head HTML (data site error pages)
 }
 
 // websiteBreadcrumb is one crumb in a page's BreadcrumbList JSON-LD.
@@ -110,13 +112,21 @@ templ websitePage(meta websitePageMeta) {
 				@websiteSocialHead(meta)
 			}
 			if ld := websiteLDJSON(meta); ld != "" {
-				<script type="application/ld+json">@templ.Raw(ld)</script>
+				@jsonLDScript(ld)
 			}
+			for _, v := range meta.LD {
+				if ld := jsonLD(v); ld != "" {
+					@jsonLDScript(ld)
+				}
+			}
+			@websiteFontsHead()
 			<link rel="stylesheet" href={ static.Path(static.WebsiteCSS) }/>
 			for _, a := range meta.CSS {
 				<link rel="stylesheet" href={ static.Path(a) }/>
 			}
-			@websiteHeadExtra()
+			if !meta.NoHeadExtra {
+				@websiteHeadExtra()
+			}
 		</head>
 		<body class={ meta.BodyClass }>
 			if meta.TopNav != nil {
@@ -129,6 +139,19 @@ templ websitePage(meta websitePageMeta) {
 	</html>
 }
 
+// jsonLDScript renders a JSON-LD script element. The contents of a script
+// element are raw text, so ld is emitted as-is apart from escaping "</" (which
+// json.Marshal already avoids by escaping "<").
+templ jsonLDScript(ld string) {
+	@templ.Raw(`<script type="application/ld+json">` + strings.ReplaceAll(ld, "</", `<\/`) + `</script>`)
+}
+
+// websiteFontsHead preloads the upright text font, which every page uses above
+// the fold. The italic and monospace faces load on demand.
+templ websiteFontsHead() {
+	<link rel="preload" as="font" type="font/woff2" href={ static.Path(static.IBMPlexSansWOFF2) } crossorigin/>
+}
+
 // websiteHeadExtra renders the raw HTML set by [SetHeadExtra], at the bottom
 // of every page's head.
 templ websiteHeadExtra() {
@@ -137,11 +160,13 @@ templ websiteHeadExtra() {
 	}
 }
 
-// websiteAboutExtra renders the raw HTML set by [SetAboutExtra], at the bottom
-// of every page's head.
+// websiteAboutExtra renders the raw HTML set by [SetAboutExtra] on the about
+// page, wrapped in the #feedback anchor listed in the page's contents.
 templ websiteAboutExtra() {
 	if aboutExtra != nil {
-		@aboutExtra
+		<div class="about-extra" id="feedback">
+			@aboutExtra
+		</div>
 	}
 }
 
@@ -211,30 +236,62 @@ templ websiteSocialHead(meta websitePageMeta) {
 	}
 }
 
-// websiteTopNav renders the shared navbar. active is the slug of the active
-// nav link ("" for none), and updated is the data timestamp (zero to omit,
-// e.g., when the data isn't available).
+// websiteTopNav renders the shared sticky header. active is the slug of the
+// active nav link ("" for none), and updated is the data timestamp (zero to
+// omit, e.g., when the data isn't available).
 templ websiteTopNav(active string, updated time.Time) {
-	<nav class="site-topnav">
-		<a class="brand" href="/">ottrec.ca</a>
-		<a class={ "nav", templ.KV("active", active == "today") } href="/today">Today</a>
-		<a class={ "nav", templ.KV("active", active == "map") } href="/map">Map</a>
-		<a class={ "nav", templ.KV("active", active == "schedules") } href="/schedules">Schedules</a>
-		<a class={ "nav", templ.KV("active", active == "activities") } href="/activities">Activities</a>
-		<a class={ "nav", templ.KV("active", active == "about") } href="/about">About</a>
-		<div class="topnav-end">
-			<button type="button" class="theme-toggle msym" id="theme-toggle" data-theme="auto" title="Toggle color scheme" hidden></button>
-			if !updated.IsZero() {
-				<time datetime={ localRFC3339(updated) }>updated<br/>{ localFormat(updated, "2006-01-02 15:04") }</time>
-			}
+	<header class="site-header">
+		<div class="site-header-inner">
+			<a class="site-brand" href="/">ottrec.ca</a>
+			<nav class="site-nav" aria-label="Primary">
+				@websiteNavLink(active, "today", "/today", "Today")
+				@websiteNavLink(active, "map", "/map", "Map")
+				@websiteNavLink(active, "schedules", "/schedules", "Schedules")
+				@websiteNavLink(active, "activities", "/activities", "Activities")
+				@websiteNavLink(active, "about", "/about", "About")
+			</nav>
+			<div class="site-header-end">
+				if !updated.IsZero() {
+					<time class="site-updated" datetime={ localRFC3339(updated) } title={ "Data updated " + localFormat(updated, "2006-01-02 15:04") }>Updated { navUpdatedLabel(updated) }</time>
+				}
+				@themeToggle()
+			</div>
 		</div>
-	</nav>
+	</header>
+}
+
+// websiteNavLink renders a header nav link, marked as the current page when
+// slug is active.
+templ websiteNavLink(active, slug, href, label string) {
+	if active == slug {
+		<a class="active" href={ templ.SafeURL(href) } aria-current="page">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(href) }>{ label }</a>
+	}
+}
+
+// themeToggle renders the color scheme cycle button (light, dark, auto),
+// revealed and wired up by theme.ts, which sets data-theme to the current
+// setting and updates the label. Each setting's icon is shown by css.
+templ themeToggle() {
+	<button type="button" class="theme-toggle" id="theme-toggle" data-theme="light" aria-label="Color scheme" title="Color scheme" hidden>
+		@svgIcon("sun", "theme-icon-light")
+		@svgIcon("moon", "theme-icon-dark")
+		@svgIcon("theme-auto", "theme-icon-auto")
+	</button>
+}
+
+// svgIcon renders a stroke icon from static/icons inline, with the icon class
+// plus any extra classes. It is aria-hidden; label the surrounding element
+// instead. Unknown names panic at render time.
+templ svgIcon(name string, class ...string) {
+	@templ.Raw(static.SVGIcon(name, class...))
 }
 
 // facStar renders the facility star toggle shared by the schedules, today, and
-// activities pages, revealed and wired up by starred.js.
+// activities pages, revealed and wired up by starred.ts.
 templ facStar(slug string) {
-	<button type="button" class="fac-star msym" data-fac-star={ slug } aria-pressed="false" aria-label="Star facility" hidden></button>
+	<button type="button" class="fac-star" data-fac-star={ slug } aria-pressed="false" aria-label="Star facility" hidden></button>
 }
 
 // localTime renders a <time> for t in the schedule timezone.
@@ -245,115 +302,19 @@ templ localTime(t time.Time, layout string) {
 // websiteFooter renders the shared site footer.
 templ websiteFooter() {
 	<footer class="site-footer">
-		<p>© 2025–2026 Patrick Gaskin.</p>
-		<nav>
-			<ul>
-				<li><a href="/about">About</a></li>
-				<li><a href="/about#terms">Terms</a></li>
-				<li><a href="/about#data">Data Sources</a></li>
-				<li><a href="https://data.ottrec.ca">Dataset</a></li>
-				<li><a href="https://github.com/ottrec">GitHub</a></li>
-			</ul>
-		</nav>
+		<div class="site-footer-inner">
+			<p>© 2025–2026 Patrick Gaskin.</p>
+			<nav aria-label="Footer">
+				<ul>
+					<li><a href="/about">About</a></li>
+					<li><a href="/about#terms">Terms</a></li>
+					<li><a href="/about#data">Data Sources</a></li>
+					<li><a href="https://data.ottrec.ca">Dataset</a></li>
+					<li><a href="https://github.com/ottrec">GitHub</a></li>
+				</ul>
+			</nav>
+		</div>
 	</footer>
-}
-
-templ WebsiteHomePage(params WebsiteParams) {
-	{{ updated := params.Data.Index().Updated() }}
-	@websitePage(websitePageMeta{
-		Base:      params.Base,
-		Title:     "Ottawa Recreation Schedules",
-		Desc:      "Find drop-in swimming, skating, and more at City of Ottawa recreation facilities. All schedules in one place and facilities on a map, updated daily.",
-		BodyClass: "home-page",
-		Updated:   updated,
-		CSS:       []*asset.Asset{static.HomeCSS},
-	}) {
-		<main>
-			<header class="home-hero">
-				<h1>ottrec.ca</h1>
-				<p>Find drop-in swimming, skating, and more across every City of Ottawa recreation facility.</p>
-				<p class="home-updated">Schedules refreshed daily.</p>
-			</header>
-			<nav class="home-tiles" aria-label="Browse">
-				<a href="/today" data-icon="schedule">
-					<h2>This week</h2>
-					<p>See what's on over the next week, day by day, including cancellations and notices.</p>
-				</a>
-				<a href="/map" data-icon="map">
-					<h2>Map</h2>
-					<p>Every facility on a map, filterable by activity, weekday, and time.</p>
-				</a>
-				<a href="/schedules" data-icon="calendar_month">
-					<h2>All schedules</h2>
-					<p>Browse or search every facility's full drop-in schedule on one page.</p>
-				</a>
-			</nav>
-			<h2 class="home-section-label">Browse by activity</h2>
-			<nav class="home-tiles home-activities" aria-label="Activities">
-				for _, cat := range ScheduleCategories {
-					<a href={ templ.URL("/schedules/" + cat.Slug) } data-icon={ cat.Icon }>
-						<h2>{ cat.Name }</h2>
-					</a>
-				}
-				<a class="home-activities-more" href="/activities" data-icon="overview">
-					<h2>More&hellip;</h2>
-				</a>
-			</nav>
-			<p class="home-advanced"><a href="/about/ottrecql">Advanced search</a></p>
-			<section class="home-about">
-				<p>ottrec.ca gathers the drop-in recreation schedules from every City of Ottawa facility into one place, so you can browse, search, and compare them all at once. Filter by activity, time, or area, see what's on across the city this week, and find every facility on a map. Updated daily.</p>
-			</section>
-			//@TempWarning(false)
-			<section class="home-other" aria-labelledby="home-other-heading">
-				<h2 id="home-other-heading">More stuff</h2>
-				<ul>
-					<li><a href="https://data.ottrec.ca">dataset</a> &mdash; use the schedule data to build something yourself.</li>
-					<li><a href="/about/ottrecql">ottrecql</a> &mdash; info about the advanced search query syntax, for building your own filtered page.</li>
-					if page, ok := AboutContentBySlug("regions"); ok {
-						<li><a href="/about/regions">{ page.HomeLabel }</a> &mdash; { page.HomeBlurb }</li>
-					}
-					if page, ok := AboutContentBySlug("data-quality"); ok {
-						<li><a href="/about/data-quality">{ page.HomeLabel }</a> &mdash; { page.HomeBlurb }</li>
-					}
-				</ul>
-			</section>
-			<section class="home-news" aria-labelledby="home-news-heading">
-				<h2 id="home-news-heading">What's new</h2>
-				<ul>
-					<li>
-						<time datetime="2026-07-10">July 10, 2026</time>
-						<p>I've added some tips to various parts of the website to make it easier to use.</p>
-					</li>
-					<li>
-						<time datetime="2026-07-08">July 8, 2026</time>
-						<p>The activity pages have been completely revamped and now include facility information and a list of upcoming activities.</p>
-					</li>
-					<li>
-						<time datetime="2026-07-07">July 7, 2026</time>
-						<p>The <a href="/today">today</a> page now shows more helpful warnings about potential cancellations or time changes.</p>
-					</li>
-					<li>
-						<time datetime="2026-06-15">Jun 15, 2026</time>
-						<p>You can now find <a href="/today">upcoming activities</a> over the next week as a chronological timeline, which should be much easier to read on small screens.</p>
-					</li>
-					<li>
-						<time datetime="2026-06-14">Jun 14, 2026</time>
-						<p>You can now get a rough idea of where a facility is with the new region/area labels. See <a href="/about/regions">here</a> { "for more info" }.</p>
-					</li>
-					<li>
-						<time datetime="2026-06-13">Jun 13, 2026</time>
-						<p>Star facilities to bring them to the top of the page and highlight them on the map.</p>
-					</li>
-					<li>
-						<time datetime="2026-06-12">Jun 12, 2026</time>
-						<p>Filter schedules with <a href="/about/ottrecql">custom queries</a> to build your own page with only the facilities and activities you care about.</p>
-					</li>
-				</ul>
-			</section>
-			@websiteHomeExtra()
-		</main>
-		@websiteFooter()
-	}
 }
 
 // WebsiteErrorPage is used for all website error responses, including 404s
@@ -365,10 +326,17 @@ templ WebsiteErrorPage(title, message string) {
 		BodyClass: "error-page",
 	}) {
 		<main class="error-page">
-			<h1>{ title }</h1>
-			<p>{ message }</p>
-			<p><a href="/">Go to the homepage</a></p>
+			<div class="card">
+				<h1>{ title }</h1>
+				<p>{ message }</p>
+				<nav class="error-links" aria-label="Recovery">
+					<a class="btn" href="/">Homepage</a>
+					<a class="btn" href="/today">Today</a>
+					<a class="btn" href="/schedules">Schedules</a>
+				</nav>
+			</div>
 		</main>
+		@websiteFooter()
 	}
 }
 
@@ -380,7 +348,7 @@ templ TempWarning(dismissable bool) {
 			<button type="button" class="temp-warn-close" aria-label="Dismiss" onclick="this.closest('.temp-warn').remove()">&times;</button>
 		}
 		<div class="temp-warn-head">
-			<span class="temp-warn-ico" aria-hidden="true"></span>
+			@svgIcon("info", "temp-warn-ico")
 			<h2>Temporary schedule inaccuracies (July 2026)</h2>
 		</div>
 		<div class="temp-warn-body">
@@ -405,10 +373,10 @@ const tempWarnCSS = `<style>
 	max-width: 44rem;
 	margin: 1rem 0;
 	padding: .75rem 1rem;
-	border: 1px solid light-dark(rgb(32 94 166 / .35), rgb(131 173 234 / .35));
-	border-radius: .5rem;
-	background: light-dark(rgb(32 94 166 / .08), rgb(131 173 234 / .12));
-	color: var(--fxki-tx);
+	border: 1px solid var(--border-info);
+	border-radius: var(--r-card);
+	background: var(--tint-info);
+	color: var(--foreground);
 	font-size: .9rem;
 	line-height: 1.4;
 }
@@ -421,24 +389,18 @@ const tempWarnCSS = `<style>
 	margin: 0;
 	font-size: .95rem;
 	font-weight: 600;
-	color: var(--fxki-bl);
+	color: var(--info);
 }
 .temp-warn-ico {
-	flex: none;
-	color: var(--fxki-bl);
-}
-.temp-warn-ico::before {
-	font-family: 'Material Symbols Outlined';
-	content: '\e88e'; /* info */
-	font-size: 1.2rem;
-	line-height: 1;
+	color: var(--info);
+	font-size: 1.1rem;
 }
 .temp-warn-body > :first-child { margin-top: .5rem; }
 .temp-warn-body > :last-child { margin-bottom: 0; }
 .temp-warn-body p { margin: .5rem 0; }
 .temp-warn-body ul { margin: .5rem 0; padding-left: 1.25rem; }
 .temp-warn-body li { margin: .15rem 0; }
-.temp-warn-note { display: block; font-size: .8rem; color: var(--fxki-tx-2); }
+.temp-warn-note { display: block; font-size: .8rem; color: var(--muted-foreground); }
 .temp-warn-close {
 	position: absolute;
 	top: .35rem;
@@ -446,13 +408,13 @@ const tempWarnCSS = `<style>
 	padding: .1rem .35rem;
 	border: none;
 	background: none;
-	color: var(--fxki-tx-2);
+	color: var(--muted-foreground);
 	font: inherit;
 	font-size: 1.3rem;
 	line-height: 1;
 	cursor: pointer;
 }
-.temp-warn-close:hover { color: var(--fxki-tx); }
+.temp-warn-close:hover { color: var(--foreground); }
 .temp-warn-dismissable {
 	position: absolute;
 	left: .65rem;
@@ -464,7 +426,7 @@ const tempWarnCSS = `<style>
 	padding-right: 2rem;
 	max-height: 45%;
 	overflow-y: auto;
-	background: linear-gradient(light-dark(rgb(32 94 166 / .08), rgb(131 173 234 / .12)), light-dark(rgb(32 94 166 / .08), rgb(131 173 234 / .12))), var(--fxki-bg);
+	background: var(--tint-info);
 }
 /* on mobile, clear the collapsed facilities sheet toggle at the bottom (when
  * the sheet is open it covers the map bottom and hides this anyway) */

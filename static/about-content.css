@@ -1,53 +1,58 @@
 /* Shared styling for the generic markdown-backed /about/{slug} pages. Everything
    is scoped under .about-content so the rendered markdown (headings, lists,
-   tables, code, etc.) matches the look of the /about and /about/regions pages. */
+   tables, code, etc.) matches the look of the /about page cards. */
 
 .about-content-page main {
-	max-width: 44rem;
+	max-width: calc(48rem + 2 * var(--page-pad-x));
 	margin: 0 auto;
-	padding: 1rem 1rem 3rem;
+	padding: 1.6rem var(--page-pad-x) 0;
 }
 
 .about-content {
-	color: var(--fxki-tx);
+	padding: 1.75rem 2rem 2rem;
+	background: var(--card);
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+	box-shadow: var(--shadow-card);
+	color: var(--foreground);
+	overflow-wrap: break-word;
 
-	/* Hold the flowing prose to a comfortable reading measure (~68ch) while
-	   letting wide blocks like the regions map use the full main width. (The
-	   regions page narrows its own tables back to the prose measure; see
-	   regions.css.) */
-	h1, h2, h3, h4,
-	p, ul, ol, blockquote, hr {
-		max-width: 38rem;
+	@media (max-width: 639px) {
+		padding: 1.25rem 1.1rem 1.5rem;
 	}
 
 	h1, h2, h3, h4 {
-		font-family: 'Source Serif 4', serif;
-		scroll-margin-top: .75rem;
-		letter-spacing: -.01em;
+		color: var(--foreground);
 		text-wrap: balance;
 	}
 	h1 {
+		margin: 0 0 .35rem;
 		font-size: 1.6rem;
-		line-height: 1.15;
-		margin: 0 0 .4rem;
+		font-weight: 700;
+		letter-spacing: -.025em;
+		line-height: 1.2;
 	}
 	h2 {
-		font-size: 1.25rem;
-		margin: 2rem 0 .35rem;
+		margin: 2rem 0 .5rem;
+		font-size: 1.2rem;
+		font-weight: 700;
+		letter-spacing: -.015em;
 	}
 	h3 {
-		font-size: 1.1rem;
-		margin: 1.5rem 0 .3rem;
+		margin: 1.5rem 0 .4rem;
+		font-size: 1.025rem;
+		font-weight: 600;
 	}
 	h4 {
-		font-size: 1rem;
-		margin: 1.25rem 0 .3rem;
+		margin: 1.25rem 0 .35rem;
+		font-size: .9375rem;
+		font-weight: 600;
 	}
 
 	/* self-link revealed when hovering a heading (or focused for keyboards) */
 	.heading-anchor {
 		margin-left: .35em;
-		color: var(--fxki-tx-3);
+		color: var(--muted-foreground);
 		font-weight: 400;
 		text-decoration: none;
 		opacity: 0;
@@ -61,32 +66,32 @@
 		opacity: 1;
 	}
 	.heading-anchor:hover {
-		color: var(--fxki-bl);
+		color: var(--link);
 	}
 
 	p {
-		font-size: 1.05rem;
-		line-height: 1.7;
-		margin: .6rem 0;
+		margin: .65rem 0;
+		font-size: .9375rem;
+		line-height: 1.68;
 		text-wrap: pretty;
 	}
 	ul, ol {
-		padding-left: 1.25rem;
 		margin: .5rem 0;
+		padding-left: 1.25rem;
 	}
 	li {
-		font-size: 1.05rem;
-		line-height: 1.45;
-		margin: .15rem 0;
+		margin: .2rem 0;
+		font-size: .9375rem;
+		line-height: 1.55;
 	}
 	li > ul, li > ol {
 		margin: .15rem 0;
 	}
 
 	.about-byline {
-		margin: -.1rem 0 1.25rem;
-		color: var(--fxki-tx-2);
-		font-size: .9rem;
+		margin: 0 0 1.5rem;
+		font-size: .8125rem;
+		color: var(--muted-foreground);
 	}
 	.about-byline time {
 		white-space: nowrap;
@@ -99,35 +104,29 @@
 	hr {
 		margin: 1.75rem 0;
 		border: none;
-		border-top: 1px solid var(--fxki-ui-2);
+		border-top: 1px solid var(--border);
 	}
 
 	blockquote {
 		margin: .75rem 0;
 		padding: .1rem 0 .1rem 1rem;
-		border-left: 3px solid var(--fxki-ui-3);
-		color: var(--fxki-tx-2);
+		border-left: 3px solid var(--border-card);
+		color: var(--muted-foreground);
 	}
 
 	code {
-		font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', monospace;
-		font-size: .85em;
 		padding: .1em .3em;
-		border-radius: .25rem;
-		background: var(--fxki-bg-2);
+		border-radius: var(--r-control);
+		background: var(--bg-subtle);
+		font-size: .85em;
 	}
 	pre {
 		margin: .75rem 0;
-		padding: .75rem 1rem;
-		overflow-x: auto;
-		border: 1px solid var(--fxki-ui-2);
-		border-radius: .4rem;
-		background: var(--fxki-bg-2);
 
 		code {
 			padding: 0;
 			background: none;
-			font-size: .9rem;
+			font-size: .85rem;
 			line-height: 1.5;
 		}
 	}
@@ -136,20 +135,18 @@
 		width: 100%;
 		margin: .75rem 0;
 		border-collapse: collapse;
-		font-family: 'Asap', sans-serif;
-		font-size: .92rem;
-		border: 1px solid var(--fxki-ui-2);
+		font-size: .8125rem;
+		line-height: 1.45;
 
 		th, td {
-			padding: .3rem .6rem;
+			padding: .4rem .6rem;
+			border: 1px solid var(--border);
 			text-align: left;
-			border-bottom: 1px solid var(--fxki-ui-2);
+			vertical-align: top;
 		}
-		th {
+		thead th {
+			background: var(--bg-shelf);
 			font-weight: 600;
-			color: var(--fxki-tx-2);
-			border-bottom-color: var(--fxki-ui-3);
-			background: var(--fxki-bg-2);
 		}
 	}
 
@@ -166,12 +163,15 @@
 	}
 	figcaption {
 		margin-top: .4rem;
-		font-size: .9rem;
+		font-size: .8125rem;
 		line-height: 1.5;
-		color: var(--fxki-tx-2);
+		color: var(--muted-foreground);
 	}
 
 	> :first-child {
 		margin-top: 0;
+	}
+	> :last-child {
+		margin-bottom: 0;
 	}
 }

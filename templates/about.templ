@@ -5,6 +5,10 @@ import (
 	"github.com/ottrec/website/static"
 )
 
+// AboutLastModified is the date the /about page content last changed, for the
+// sitemap lastmod. Update it when editing the page.
+const AboutLastModified = "2026-12-09"
+
 templ WebsiteAboutPage(params WebsiteParams) {
 	@websitePage(websitePageMeta{
 		Base:      params.Base,
@@ -16,89 +20,128 @@ templ WebsiteAboutPage(params WebsiteParams) {
 		Updated:   params.Data.Index().Updated(),
 		CSS:       []*asset.Asset{static.AboutCSS},
 	}) {
-		<main>
-			<h1>About</h1>
-			<section id="about">
-				<p>
-					ottrec.ca is an unofficial website created by <a href="https://github.com/pgaskin">Patrick Gaskin</a> that makes it easier to find City of Ottawa drop-in recreation activities and facilities.
-				</p>
-			</section>
-			<section id="articles">
-				<h2>Articles</h2>
-				<ul>
-					<li><a href="/about/ottrecql">ottrecql</a> &mdash; the advanced search query language reference.</li>
-					for _, slug := range aboutArticleSlugs() {
-						if page, ok := AboutContentBySlug(slug); ok {
-							<li><a href={ templ.SafeURL("/about/" + slug) }>{ page.AboutLabel }</a> &mdash; { page.AboutBlurb }</li>
-						}
+		<main class="page about-split">
+			<aside class="about-toc" aria-labelledby="about-toc-title">
+				<h2 class="about-toc-title" id="about-toc-title">On this page</h2>
+				<nav class="about-toc-links" data-scrollspy>
+					<a href="#about">About</a>
+					<a href="#articles">Articles</a>
+					if aboutExtra != nil {
+						<a href="#feedback">Feedback</a>
 					}
+					<a href="#advanced-search">Advanced Search</a>
+					<a href="#starred">Starred Facilities</a>
+					<a href="#data-ottrec-ca">Dataset</a>
+					<a href="#data">Data Sources</a>
+					<a href="#terms">Terms</a>
+					<a href="#attribution">Attribution</a>
+				</nav>
+				<ul class="about-toc-quick">
+					<li><a href="mailto:info@ottrec.ca">info@ottrec.ca</a></li>
+					<li><a href="https://data.ottrec.ca">data.ottrec.ca ↗</a></li>
+					<li><a href="https://github.com/ottrec">github.com/ottrec ↗</a></li>
 				</ul>
-			</section>
-			@websiteAboutExtra()
-			<section id="advanced-search">
-				<h2>Advanced Search</h2>
-				<p>
-					The <a href="/schedules?advanced=1">schedules</a> page has an advanced search that filters drop-in times with a small query language, ottrecql, by activity, facility, weekday, time, date, and location. The <a href="/about/ottrecql">query language reference</a> documents the syntax with examples.
-				</p>
-			</section>
-			<section id="starred">
-				<h2>Starred Facilities</h2>
-				<p>
-					Facilities starred on the map and schedules pages are stored locally in this browser.
-				</p>
-				<p class="starred-actions" id="starred-actions" hidden>
-					<button type="button" id="starred-save">Save</button>
-					<button type="button" id="starred-restore">Restore</button>
-					<button type="button" id="starred-clear">Clear</button>
-				</p>
-			</section>
-			<section id="data-ottrec-ca">
-				<h2>Dataset</h2>
-				<p>
-					The dataset powering this website is available at <a href="https://data.ottrec.ca">data.ottrec.ca</a> and updated daily. There's also an API for getting historical versions.
-				</p>
-				<p>
-					Data is available as simplified CSV/JSON, or raw Protobuf/Textpb/JSON. A detailed schema is included for both formats.
-				</p>
-			</section>
-			<section id="terms">
-				<h2>Terms</h2>
-				<p>
-					This site is provided as-is, without warranty of any kind. Although I have tried my best to ensure the data is complete, there may occasionally be missing errors or outdated information.
-				</p>
-				<p>
-					Nevertheless, this site will be more accurate than pretty much other one since I parse the data in a much more reliable way and have many more verification passes on the data. Most importantly, unrecognized data will result in an error being shown rather than silently leaving out times or schedules.
-				</p>
-				<p>
-					If you need to confirm information, check the links to the official schedule page (and keep in mind the even these have been outdated in the past, so call the facility if you really want to know for sure).
-				</p>
-			</section>
-			<section id="data">
-				<h2>Data Sources</h2>
-				<p>
-					All schedule information is automatically collected from the individual facility pages on <a href="https://ottawa.ca/en/recreation-and-parks">ottawa.ca</a> every evening. The date of the data in use is shown at the top of every page, and each facility links back to its source page.
-				</p>
-				<p>
-					Dates, times, and activity names are parsed and normalized automatically, and categories are matched by activity name, so entries can occasionally be missing, miscategorized, or out of date. When something on a source page fails to parse, an error is displayed on the facility's schedules.
-				</p>
-				<p>
-					For information about the region labels, see <a href="/about/regions">here</a>.
-				</p>
-			</section>
-			<section id="attribution">
-				<h2>Attribution</h2>
-				<p style="font-size: 0.75em">
-					for line := range params.Data.GetAttribution() {
-						{ line }
-						<br/>
-					}
-					Map tiles @templ.Raw(mapTiles.Attribution)
-					<br/>
-					Website © <a href="https://github.com/pgaskin">Patrick Gaskin</a>
-				</p>
-			</section>
+			</aside>
+			<div class="about-main">
+				<header id="about" class="about-intro">
+					<h1>About ottrec.ca</h1>
+					<p>
+						ottrec.ca is built and maintained by <a href="https://github.com/pgaskin">Patrick Gaskin</a> to make it easier to find City of Ottawa drop-in recreation activities and facilities.
+					</p>
+				</header>
+				<section id="articles" class="card about-card">
+					<h2>Articles</h2>
+					<ul class="about-articles">
+						<li>
+							<a href="/about/ottrecql">
+								<span class="about-article-title">ottrecql <span aria-hidden="true">→</span></span>
+								<span class="about-article-blurb">the advanced search query language reference</span>
+							</a>
+						</li>
+						for _, slug := range aboutArticleSlugs() {
+							if page, ok := AboutContentBySlug(slug); ok {
+								<li>
+									<a href={ templ.SafeURL("/about/" + slug) }>
+										<span class="about-article-title">{ page.AboutLabel } <span aria-hidden="true">→</span></span>
+										<span class="about-article-blurb">{ page.AboutBlurb }</span>
+									</a>
+								</li>
+							}
+						}
+					</ul>
+				</section>
+				@websiteAboutExtra()
+				<div class="card about-card">
+					<section id="advanced-search">
+						<h2>Advanced Search</h2>
+						<p>
+							The <a href="/schedules?advanced=1">schedules</a> page has an advanced search that filters drop-in times with a small query language, ottrecql, by activity, facility, weekday, time, date, and location. The <a href="/about/ottrecql">query language reference</a> documents the syntax with examples.
+						</p>
+					</section>
+					<section id="starred">
+						<h2>Starred Facilities</h2>
+						<p>
+							Facilities starred on the map and schedules pages are stored locally in this browser.
+						</p>
+						<div class="about-starred-actions" id="starred-actions" hidden>
+							<button type="button" class="btn" id="starred-save">Save</button>
+							<button type="button" class="btn" id="starred-restore">Restore</button>
+							<button type="button" class="btn about-btn-danger" id="starred-clear">Clear</button>
+						</div>
+					</section>
+				</div>
+				<div class="card about-card">
+					<section id="data-ottrec-ca">
+						<h2>Dataset</h2>
+						<p>
+							The dataset powering this website is available at <a href="https://data.ottrec.ca">data.ottrec.ca</a> and updated daily. There's also an API for getting historical versions.
+						</p>
+						<p>
+							Data is available as simplified CSV/JSON, or raw Protobuf/Textpb/JSON. A detailed schema is included for both formats.
+						</p>
+					</section>
+					<section id="data">
+						<h2>Data Sources</h2>
+						<p>
+							All schedule information is automatically collected from the individual facility pages on <a href="https://ottawa.ca/en/recreation-and-parks">ottawa.ca</a> every evening. The date of the data in use is shown at the top of every page, and each facility links back to its source page.
+						</p>
+						<p>
+							Dates, times, and activity names are parsed and normalized automatically, and categories are matched by activity name, so entries can occasionally be missing, miscategorized, or out of date. When something on a source page fails to parse, an error is displayed on the facility's schedules.
+						</p>
+						<p>
+							For information about the region labels, see <a href="/about/regions">here</a>.
+						</p>
+					</section>
+					<section id="terms">
+						<h2>Terms</h2>
+						<p>
+							This site is provided as-is, without warranty of any kind. Although I have tried my best to ensure the data is complete, there may occasionally be missing entries or outdated information.
+						</p>
+						<p>
+							Nevertheless, this site will be more accurate than pretty much any other one since I parse the data in a much more reliable way and have many more verification passes on the data. Most importantly, unrecognized data will result in an error being shown rather than silently leaving out times or schedules.
+						</p>
+						<p>
+							If you need to confirm information, check the links to the official schedule page (and keep in mind that even these have been outdated in the past, so call the facility if you really want to know for sure).
+						</p>
+					</section>
+					<section id="attribution">
+						<h2>Attribution</h2>
+						<p class="about-attribution">
+							for line := range params.Data.GetAttribution() {
+								{ line }
+								<br/>
+							}
+							Map tiles{ " " }
+							@templ.Raw(mapTiles.Attribution)
+							<br/>
+							Website © <a href="https://github.com/pgaskin">Patrick Gaskin</a>
+						</p>
+					</section>
+				</div>
+			</div>
 		</main>
 		@websiteFooter()
 		<script src={ static.Path(static.StarredJS) }></script>
+		<script src={ static.Path(static.ScrollSpyJS) } defer></script>
 	}
 }

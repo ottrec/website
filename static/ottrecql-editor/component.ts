@@ -4,7 +4,7 @@ import { bracketMatching } from "@codemirror/language"
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands"
 import { linter, Diagnostic } from "@codemirror/lint"
 import { acceptCompletion, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete"
-import { flexokiDark, flexokiLight } from "./flexoki"
+import { inkPaperDark, inkPaperLight } from "./inkpaper"
 import ottrecql from "./language"
 import { ottrecqlCompletion, ottrecqlSignatureHelp, ottrecqlBadBrackets, NameLists } from "./completion"
 import { toNormalizedName, NormalizedName } from "./fuzzy"
@@ -13,10 +13,10 @@ import { toNormalizedName, NormalizedName } from "./fuzzy"
 // styling lives here with the rest of the component's presentation.
 function makeDocNode(signature: string, doc: string, ...examples: string[]): HTMLElement {
     const el = document.createElement('div')
-    el.style.cssText = 'padding:8px 12px;max-width:360px;font-size:13px;line-height:1.5'
+    el.style.cssText = 'padding:8px 12px;max-width:360px;font-size:13px;line-height:1.5;font-family:var(--font-sans, system-ui, sans-serif)'
 
     const sig = document.createElement('code')
-    sig.style.cssText = 'display:block;font-size:12px;font-weight:600;margin-bottom:6px;white-space:pre-wrap;color:#3AA99F' /* flexoki cyan */
+    sig.style.cssText = 'display:block;font-family:var(--font-mono, monospace);font-size:12px;font-weight:600;margin-bottom:6px;white-space:pre-wrap;color:var(--link, #0B5CAD)'
     sig.textContent = signature
     el.appendChild(sig)
 
@@ -27,12 +27,12 @@ function makeDocNode(signature: string, doc: string, ...examples: string[]): HTM
 
     if (examples.length) {
         const lbl = document.createElement('div')
-        lbl.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:.07em;opacity:0.5;margin-bottom:3px'
+        lbl.style.cssText = 'font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted-foreground, #5C5C57);margin-bottom:3px'
         lbl.textContent = 'Examples'
         el.appendChild(lbl)
         for (const ex of examples) {
             const c = document.createElement('code')
-            c.style.cssText = 'display:block;font-size:12px;color:#DA702C' /* flexoki orange */
+            c.style.cssText = 'display:block;font-family:var(--font-mono, monospace);font-size:12px;color:var(--foreground, #121211)'
             c.textContent = ex
             el.appendChild(c)
         }
@@ -40,11 +40,11 @@ function makeDocNode(signature: string, doc: string, ...examples: string[]): HTM
     return el
 }
 
-// resolveTheme maps the theme attribute to a CodeMirror theme. Switching with
-// the page colour scheme is left to whatever sets up the editor (it just sets
-// the theme attribute); the component only knows the two Flexoki variants.
+// resolveTheme maps the theme attribute (light or dark) to a CodeMirror theme.
+// Switching with the page colour scheme is left to whatever sets up the editor
+// (it just sets the theme attribute).
 function resolveTheme(name: string | null): Extension {
-    return name === 'flexoki-dark' ? flexokiDark : flexokiLight
+    return name === 'dark' ? inkPaperDark : inkPaperLight
 }
 
 class OttrecqlEditor extends HTMLElement {
@@ -73,17 +73,14 @@ class OttrecqlEditor extends HTMLElement {
             display: block;
             overflow: hidden;
             cursor: text;
-            border: 1px solid #403E3C; /* flexoki dark ui-3 */
-            border-radius: .35rem;
-          }
-          :host([theme="flexoki-light"]) {
-            border-color: #CECDC3; /* flexoki light ui-3 */
+            border: 1px solid var(--border-pill, #DCDCD4);
+            border-radius: var(--r-control, .25rem);
+            background: var(--bg-pill, #FFFFFF);
+            transition: border-color 120ms ease, box-shadow 120ms ease;
           }
           :host(:focus-within) {
-            border-color: #4385BE; /* flexoki dark blue-400 */
-          }
-          :host([theme="flexoki-light"]:focus-within) {
-            border-color: #205EA6; /* flexoki light blue-600 */
+            border-color: var(--primary, #0B5CAD);
+            box-shadow: 0 0 0 2px var(--bg-active, #DCEAF8);
           }
           :host([disabled]) {
             opacity: 0.5;
@@ -132,14 +129,12 @@ class OttrecqlEditor extends HTMLElement {
                     this.#themeCompartment.of(resolveTheme(this.getAttribute('theme'))),
                     this.#editableCompartment.of(EditorView.editable.of(editable)),
                     this.#lintCompartment.of(this.#lintExtension()),
-                    // show through to the host's background instead of the
-                    // Flexoki theme's own base one (the token colours still
-                    // match light/dark since the host picks the matching variant)
+                    // show through to the host's background
                     Prec.highest(EditorView.theme({
                         '&': { backgroundColor: 'transparent' },
                         '.cm-gutters': { backgroundColor: 'transparent', borderRight: 'none' },
                         '&.cm-focused': { outline: 'none' },
-                        '.cm-content': { padding: '8px 0' },
+                        '.cm-content': { padding: '6px 0' },
                         '.cm-line': { padding: '0 10px' },
                         '.cm-completionInfo': { padding: 0 },
                     })),

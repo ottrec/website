@@ -1,986 +1,1092 @@
-.activity-main {
-	width: 100%;
-	max-width: 72rem;
-	margin: 0 auto;
-	padding: 1.5rem 1.5rem 3rem;
+/* The category landing pages (/schedules/{slug}, body.category-page) and the
+ * activities directory (/activities, body.activities-page). The today card
+ * reuses the /today chronological rows, indicator pills, and panel buttons
+ * from today.css. */
+
+body.activity-page {
+	--page-width: 76rem;
 }
 
-/* the landing page is intro / sidebar (today + map) / facilities in source
- * order. stacked (narrow): the sidebar dissolves (display: contents) into the
- * flex column and the map is ordered to the bottom of the page. wide viewports
- * (media query at the bottom of this file, so its overrides win) become a
- * two-column grid with a sticky viewport-height sidebar. */
-.activity-main.activity-landing {
+/* category landing: the category strip sits on the page background so the
+ * action shelf below reads as its own band */
+.category-page .schedules-catnav {
+	background: var(--background);
+}
+
+/* action shelf */
+
+.cat-shelf {
+	padding-block: 1.35rem 1.45rem;
+}
+.cat-shelf-top {
 	display: flex;
-	flex-direction: column;
-}
-
-.activity-side {
-	display: contents;
-}
-
-.activity-header {
-	margin: 1rem 0 1.5rem;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: .4rem 1rem;
 
 	h1 {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.8rem;
-		margin: 0 0 .5rem;
-	}
-	p {
 		margin: 0;
-		color: var(--fxki-tx-2);
+		font-size: 1.55rem;
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -.02em;
 	}
 }
-
-.activity-includes {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: .4rem .6rem;
-	margin: 1rem 0 0;
-}
-
-.activity-includes-label {
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-.activity-tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: .15rem .3rem;
+.cat-updated {
 	margin: 0;
-	padding: 0;
-	list-style: none;
-	font-size: .85rem;
-	color: var(--fxki-tx-2);
-
-	/* plain wrapping text, comma-separated: readable but clearly not buttons
-	 * (bordered = button here) */
-	li:not(:last-child)::after {
-		content: ",";
-		color: var(--fxki-tx-3);
+	font-size: .75rem;
+	color: var(--muted-foreground);
+}
+.cat-desc {
+	margin: .35rem 0 1rem;
+	font-size: .875rem;
+	color: var(--muted-foreground);
+}
+.cat-actions {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: .6rem;
+}
+@media (min-width: 900px) {
+	.cat-actions {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
-
-.activity-see-all {
+.cat-action {
 	display: flex;
-	flex-direction: column;
 	align-items: flex-start;
-	gap: .45rem;
-	margin: 1rem 0 2rem;
-	font-size: 1rem;
+	justify-content: space-between;
+	gap: .75rem;
+	padding: .8rem .95rem;
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+	background: var(--card);
+	color: var(--foreground);
+	text-decoration: none;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
 
-	a {
-		display: inline-flex;
-		align-items: center;
-		gap: .45rem;
+	&:hover {
+		border-color: var(--primary);
+		box-shadow: 0 2px 6px rgb(11 92 173 / .1);
 		text-decoration: none;
 	}
-	/* only the text underlines on hover, never the icon */
-	a:hover .activity-see-all-text {
-		text-decoration: underline;
+}
+.cat-action-primary {
+	border-color: var(--border-active);
+	background: var(--bg-active);
+	color: var(--fg-active);
+
+	.cat-action-sub {
+		color: var(--fg-active);
+		opacity: .85;
+	}
+}
+.cat-action-text {
+	min-width: 0;
+}
+.cat-action-title {
+	display: flex;
+	align-items: center;
+	gap: .4rem;
+	font-size: .9rem;
+	font-weight: 600;
+	line-height: 1.25;
+
+	.icon {
+		font-size: .95rem;
+		--icon-stroke: 1.9;
+	}
+}
+.cat-action-sub {
+	display: block;
+	margin-top: .2rem;
+	font-size: .75rem;
+	line-height: 1.35;
+	color: var(--muted-foreground);
+}
+.cat-action-arrow {
+	margin-top: .1rem;
+	opacity: .75;
+	transition: transform 120ms ease, opacity 120ms ease;
+
+	.cat-action:hover & {
+		transform: translateX(2px);
+		opacity: 1;
 	}
 }
 
-.activity-see-all-ico {
+/* split: the today card, facilities, and posted changes on the left; the map,
+ * at-a-glance, and official links on the right (sticky on wide screens) */
+
+.cat-main {
+	padding-top: 1.5rem;
+}
+.cat-left {
+	min-width: 0;
+}
+.cat-right {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	margin-top: 1.75rem;
+}
+@media (min-width: 1024px) {
+	.cat-split {
+		display: grid;
+		grid-template-columns: minmax(0, 1.45fr) 22rem;
+		gap: 1.5rem;
+		align-items: start;
+	}
+	.cat-right {
+		position: sticky;
+		top: calc(var(--header-h) + .75rem);
+		margin-top: 0;
+	}
+}
+
+/* card header band (today card, map card) */
+.cat-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
+	padding: .65rem .9rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
+
+	h2 {
+		margin: 0;
+		font-size: .9375rem;
+		font-weight: 700;
+		line-height: 1.35;
+	}
+	a {
+		font-size: .75rem;
+		font-weight: 600;
+	}
+}
+.cat-card-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
+	padding: .55rem .9rem;
+	border-top: 1px solid var(--border);
+	background: var(--bg-shelf);
+	font-size: .78125rem;
+
+	a {
+		margin-left: auto;
+		font-size: .8125rem;
+		font-weight: 600;
+	}
+}
+
+/* today card */
+
+.cat-today {
+	overflow: hidden;
+}
+.cat-today-meta {
+	font-size: .75rem;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.cat-today-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .4rem;
+	padding: .55rem .75rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
+
+	.search-field {
+		flex: 1;
+		min-width: 10rem;
+
+		> .icon {
+			left: .55rem;
+			font-size: .875rem;
+		}
+		> .input {
+			padding-block: .26rem;
+			padding-left: 1.75rem;
+		}
+	}
+	.input {
+		background: var(--card);
+	}
+}
+.cat-today-times {
 	display: inline-flex;
 	align-items: center;
-	line-height: 1;
+	gap: .3rem;
+	font-size: .75rem;
+	color: var(--muted-foreground);
 
-	&::before {
-		content: icon(arrow_right_alt);
-		font-size: 1.15em;
-		line-height: 1;
+	.input {
+		padding: .22rem .35rem;
+		font-size: .75rem;
+	}
+	.btn {
+		padding: .2rem .5rem;
+		font-size: .75rem;
 	}
 }
+.cat-today-body {
+	padding: .6rem;
+}
+.cat-today-rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-chrono-row);
+}
+/* one-line rows (todayRowCompact); they wrap on narrow screens */
+.cat-today .cr {
+	--pad-row-y: .42rem;
+	--pad-row-x: .6rem;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: .2rem .5rem;
+	font-size: .8125rem;
+	line-height: 1.35;
 
-/* minimal today widget (session rows reuse today.css) */
-
-.activity-today {
-	min-width: 0; /* let the grid column shrink instead of overflowing */
-	margin: .75rem 0 0;
+	.cr-time {
+		font-size: inherit;
+		font-weight: 600;
+		line-height: inherit;
+		white-space: nowrap;
+	}
+	.cr-old {
+		display: inline;
+	}
+	.cr-act {
+		font-size: inherit;
+		line-height: inherit;
+	}
+	.cr-fac {
+		margin-left: auto;
+		font-size: .78125rem;
+		text-align: right;
+	}
+	.ind {
+		padding-block: .05rem;
+		font-size: .6875rem;
+	}
+	&:not(.cr-err, .cr-warn, .cr-ok) .ind:not(.ind-err, .ind-warn, .ind-ok, .ind-now, .ind-maybe) {
+		background: var(--card);
+	}
+}
+@media (min-width: 640px) {
+	/* fits "11:15am–12:15pm" so the activity column stays aligned */
+	.cat-today .cr-time {
+		min-width: 6.75rem;
+	}
+}
+.cat-today-none,
+.cat-today-empty {
+	margin: .75rem;
+	font-size: .8125rem;
+	color: var(--muted-foreground);
+	text-align: center;
+}
+.cat-today-empty {
+	margin: 0;
+	padding: 1.25rem .9rem;
+	font-size: .875rem;
+}
+.cat-today-more {
+	margin-top: .5rem;
+}
+.cat-today-hint {
+	color: var(--muted-foreground);
 }
 
-.activity-today-head {
+/* hairline section headers */
+
+.cat-section {
+	margin-top: 1.75rem;
+}
+.cat-fac-head {
+	flex-wrap: wrap;
+	row-gap: .25rem;
+
+	.section-title {
+		min-width: 12rem;
+	}
+}
+.cat-legend {
+	font-size: .72rem;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+.cat-none {
+	font-size: .875rem;
+	color: var(--muted-foreground);
+}
+
+/* facilities by area */
+
+.cat-sector {
+	margin-bottom: .85rem;
+	overflow: hidden;
+}
+.cat-sector-head {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 1rem;
-	margin: 0 0 .35rem;
+	gap: .5rem;
+	padding: .45rem .9rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
 
-	h2 {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.15rem;
+	h3 {
 		margin: 0;
+		font-size: .75rem;
+		font-weight: 700;
+		letter-spacing: .06em;
+		text-transform: uppercase;
+	}
+	span {
+		font-size: .75rem;
+		color: var(--muted-foreground);
+		font-variant-numeric: tabular-nums;
 	}
 }
-
-.activity-today-date {
-	margin-left: .5rem;
-	font-family: 'Source Sans 3', sans-serif;
-	font-size: 1rem;
-	font-weight: 600;
-	color: var(--fxki-tx-2);
+.cat-fac-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-/* the head's "more days" link, matching the map head's "view the full map" */
-.activity-today-more {
-	flex: none;
-	font-size: .85rem;
-}
-
-/* server-rendered hidden (the filters need JS; activitytoday.ts unhides them);
- * the display:flex would otherwise override the [hidden] attribute */
-.activity-today-filters[hidden] {
-	display: none;
-}
-
-.activity-today-filters {
+/* the actions stack under the name and summary on narrow screens (never
+ * between them) and move to the right from 640px */
+.fac-row {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: .5rem;
-	margin: .5rem 0 .6rem;
-	font-size: .85rem;
+	gap: .45rem;
+	padding: .7rem .9rem;
 
-	input {
-		padding: .3em .6em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .35rem;
-		background: var(--fxki-bg);
-		color: inherit;
-		font: inherit;
-		font-size: .85rem;
+	& + & {
+		border-top: 1px solid var(--border);
 	}
-	/* the search always sits on its own line (the today column is narrow) */
-	input[type="search"] {
-		width: 100%;
-	}
-	.activity-today-times {
-		display: flex;
-		align-items: center;
+}
+@media (min-width: 640px) {
+	.fac-row {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
 		gap: .75rem;
 	}
-	.activity-today-time {
-		display: inline-flex;
-		align-items: center;
-		gap: .4rem;
-		padding: .3em .55em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .35rem;
-		color: var(--fxki-tx-2);
-		white-space: nowrap;
-	}
-	.activity-today-time input {
-		width: 6rem;
-		padding: 0;
-		border: 0;
-		background: none;
-	}
-	/* clears the time window and scrolls back to the current session */
-	.activity-today-now {
-		padding: .3em .7em;
-		border: 1px solid var(--fxki-ui-3);
-		border-radius: .35rem;
-		background: none;
-		font: inherit;
-		font-size: .85rem;
-		color: var(--fxki-tx-2);
-		cursor: pointer;
-
-		&:hover {
-			background: var(--fxki-bg-2);
-			color: var(--fxki-tx);
-		}
-	}
 }
-
-/* session-count banner attached to the top of the list (the clear button in it
- * appears only while filtering) */
-.activity-today-filterbar {
+.fac-main {
 	display: flex;
-	align-items: center;
-	gap: .75rem;
-	margin: 0;
-	padding: .3rem .6rem;
-	background: var(--fxki-bg-2);
-	border: 1px solid var(--fxki-ui-2);
-	border-bottom: 0;
-	border-radius: .5rem .5rem 0 0;
-	font-size: .8rem;
-	color: var(--fxki-tx-2);
-}
-
-/* square off the list's top corners under the attached banner */
-.activity-today-filterbar + .activity-today-scroll {
-	border-top-left-radius: 0;
-	border-top-right-radius: 0;
-}
-
-.activity-today-clear {
-	margin-left: auto;
-	padding: 0;
-	border: 0;
-	background: none;
-	font: inherit;
-	font-size: .8rem;
-	color: var(--fxki-bl);
-	cursor: pointer;
-
-	&:hover {
-		text-decoration: underline;
-	}
-}
-
-
-.activity-today-scroll {
-	max-height: 18rem;
-	overflow-y: auto;
-	padding: 0 .5rem;
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .5rem;
-	transition: max-height .15s ease;
-
-	/* scroll shadows hinting at more sessions above/below: the shadow
-	 * gradients are pinned to the box edges, and the page-colored cover
-	 * gradients scroll with the content (background-attachment: local) to
-	 * hide them at the ends of the list */
-	background:
-		linear-gradient(var(--fxki-bg) 33%, transparent) center top,
-		linear-gradient(transparent, var(--fxki-bg) 66%) center bottom,
-		linear-gradient(light-dark(rgb(0 0 0 / .16), rgb(255 255 255 / .14)), transparent) center top,
-		linear-gradient(transparent, light-dark(rgb(0 0 0 / .16), rgb(255 255 255 / .14))) center bottom;
-	background-repeat: no-repeat;
-	background-size: 100% 2.25rem, 100% 2.25rem, 100% .8rem, 100% .8rem;
-	background-attachment: local, local, scroll, scroll;
-
-	&.expanded {
-		max-height: 44rem;
-	}
-}
-
-/* the hidden-past-sessions note activitytoday.ts pins at the top of the list
- * (base styles in today.css) */
-.activity-today .today-past-note {
-	margin: .45rem .3rem .35rem;
-}
-
-/* denser session rows in the narrow activity-page column (the time column
- * still fits "11:30am–1:30pm" at this font size) */
-.activity-today .today-session {
-	grid-template-columns: 7rem 1fr;
-	gap: .05rem .55rem;
-	padding: .25rem .3rem;
-	font-size: .85rem;
-	border-radius: 0; /* square, so the row dividers reach the edges */
-
-	&:not(.now):hover {
-		background: none; /* no row highlight in the compact widget; the
-		                     current-session tint stays */
-	}
-}
-
-/* today.css collapses sessions to one column here; keep the notice chips in it
- * too (they'd otherwise stay in the now-nonexistent second column) */
-@media (max-width: 480px) {
-	.activity-today .today-session {
-		grid-template-columns: 1fr;
-	}
-	.activity-today .t-notices {
-		grid-column: 1;
-	}
-}
-
-.activity-today-foot {
-	display: flex;
-	align-items: center;
-	gap: 1.25rem;
-	margin: .35rem 0 0;
-}
-
-.activity-today-tomorrow {
-	display: inline-flex;
-	align-items: center;
-	gap: .25rem;
-	font-size: .8rem;
-	line-height: 1;
-	text-decoration: none;
-
-	/* beat a:hover (higher specificity) so the icon never underlines */
-	&:hover {
-		text-decoration: none;
-	}
-	&:hover .activity-today-tomorrow-text {
-		text-decoration: underline;
-	}
-}
-
-.activity-today-tomorrow-ico {
-	display: inline-flex;
-	align-items: center;
-	line-height: 1;
-
-	&::before {
-		content: icon(calendar_month);
-		font-size: 1.05rem;
-	}
-}
-
-/* small left-aligned expand/collapse link under the list; server-rendered
- * hidden (needs JS), and the display:inline-flex would override [hidden] */
-.activity-today-expand[hidden] {
-	display: none;
-}
-
-.activity-today-expand {
-	display: inline-flex;
-	align-items: center;
-	gap: .2rem;
-	padding: 0;
-	border: 0;
-	background: none;
-	font-family: inherit; /* buttons don't inherit the page font by default */
-	font-size: .8rem;
-	line-height: 1;
-	color: var(--fxki-bl);
-	cursor: pointer;
-
-	&:hover .activity-today-expand-label {
-		text-decoration: underline;
-	}
-}
-
-.activity-today-expand-ico {
-	display: inline-flex;
-	align-items: center;
-	line-height: 1;
-
-	&::before {
-		content: icon(expand_more);
-		font-size: 1.05rem;
-	}
-}
-
-.activity-today-expand[aria-expanded="true"] .activity-today-expand-ico {
-	display: inline-block;
-	transform: rotate(180deg);
-}
-
-/* compact notice chips on their own line under a session */
-.activity-today .t-notices {
-	grid-column: 2;
-	display: flex;
-	flex-wrap: wrap;
-	gap: .3rem .4rem;
-	margin-top: .2rem;
-}
-
-.activity-today .t-note {
-	display: inline-flex;
-	align-items: center;
-	gap: .25rem;
-	padding: .05rem .4rem;
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .3rem;
-	background: none;
-	font: inherit;
-	font-size: .75rem;
-	color: var(--fxki-tx-2);
-	text-decoration: none;
-	cursor: pointer;
-
-	&:hover {
-		background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .06));
-		box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / .12), rgb(0 0 0 / .45));
-		text-decoration: none;
-	}
-	&.alert {
-		color: var(--fxki-re);
-	}
-	&.warn {
-		color: var(--fxki-or);
-	}
-	&.good {
-		color: var(--fxki-gr);
-	}
-}
-
-.activity-today .t-note-ico {
-	display: inline-flex;
-	align-items: center;
-	line-height: 1;
-}
-.activity-today .t-note-ico::before {
-	font-size: 1.05em;
-	line-height: 1;
-}
-.activity-today .t-note-ico.warn::before {
-	content: icon(warning);
-}
-.activity-today .t-note-ico.info::before {
-	content: icon(info);
-}
-
-/* starred facility indicator on the widget's session rows (.starred set by
- * starred.js on the msym facility links; mirrors the schedules TOC) */
-.activity-today .t-fac-name.starred::after {
-	content: icon(star);
-	font-variation-settings: 'FILL' 1, 'wght' 300, 'GRAD' 0, 'opsz' 24;
-	font-size: 1.15em;
-	vertical-align: -.2em;
-	margin-left: .25em;
-	color: var(--fxki-gr);
-}
-
-.activity-today-empty {
-	margin: .5rem 0 0;
-	font-size: .9rem;
-	color: var(--fxki-tx-3);
-}
-
-/* facilities directory page */
-
-.facilities-sector {
-	margin: 1.25rem 0;
-
-	h3 {
-		font-size: .75rem;
-		text-transform: uppercase;
-		letter-spacing: .04em;
-		color: var(--fxki-tx-3);
-		margin: 0 0 .35rem;
-	}
-}
-
-.facilities-list {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-	gap: .15rem 1.5rem;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-
-	li {
-		padding: .2rem 0;
-		line-height: 1.35;
-		/* keep each facility on one line; long names ellipsize */
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-}
-
-/* activities directory page */
-
-.activities-dir-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-	gap: .5rem;
-	margin: 1rem 0 0;
-
-	a {
-		display: flex;
-		align-items: center;
-		gap: .6rem;
-		padding: .55rem .8rem;
-		border: 1px solid var(--fxki-ui-2);
-		border-radius: .4rem;
-		background: var(--fxki-bg-2);
-		color: inherit;
-		text-decoration: none;
-
-		&:hover {
-			background: var(--fxki-bg-3);
-		}
-	}
-
-	/* category icons (Material Symbols; icons mirror home.css) */
-	[data-icon="pool"]::before { content: icon(pool); }
-	[data-icon="water"]::before { content: icon(water); }
-	[data-icon="ice_skating"]::before { content: icon(ice_skating); }
-	[data-icon="sports_hockey"]::before { content: icon(sports_hockey); }
-	[data-icon="badminton"]::before { content: icon(badminton); }
-	[data-icon="sports_basketball"]::before { content: icon(sports_basketball); }
-	[data-icon="sports_volleyball"]::before { content: icon(sports_volleyball); }
-	[data-icon="pickleball"]::before { content: icon(pickleball); }
-	[data-icon="sports_tennis"]::before { content: icon(sports_tennis); }
-}
-
-.activities-dir-ico {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-
-	&::before {
-		font-size: 1.45rem;
-		color: var(--fxki-tx-3);
-	}
-}
-
-.activities-dir-text {
-	display: flex;
-	flex-direction: column;
-	gap: .1rem;
-	min-width: 0;
-}
-
-.activities-dir-name {
-	font-weight: 500;
-}
-
-.activities-dir-terms {
-	font-size: .78rem;
-	color: var(--fxki-tx-3);
-}
-
-.activities-dir-label {
-	font-family: 'Source Serif 4', serif;
-	font-size: 1.1rem;
-	margin: 2rem 0 0;
-}
-
-/* vertical fill (columns), so reading down a column is alphabetical */
-.activities-dir-list {
-	columns: 15rem;
-	column-gap: 1.5rem;
-	margin: .5rem 0 0;
-	padding: 0;
-	list-style: none;
-
-	li {
-		padding: .2rem 0;
-		break-inside: avoid;
-	}
-	/* long single names ellipsize instead of wrapping */
-	a {
-		display: block;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-}
-
-/* minimal facility map */
-
-.activity-map-section {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	order: 1; /* stacked: after the facilities, at the bottom of the page */
-	margin: 2rem 0 0; /* stacked: separate from the facilities above */
-}
-
-.activity-map-head {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 1rem;
-	margin: 0 0 .5rem;
-
-	h2 {
-		font-family: 'Source Serif 4', serif;
-		font-size: 1.15rem;
-		margin: 0;
-	}
-	a {
-		font-size: .85rem;
-	}
-}
-
-.activity-map {
-	/* fill the column so the map matches the today section's height when the two
-	 * sit side by side; a minimum keeps it usable when today is short or stacked */
 	flex: 1;
-	min-height: 16rem;
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .5rem;
-	overflow: hidden;
-	background: var(--fxki-bg-2);
+	flex-direction: column;
+	gap: .22rem;
+	min-width: 0;
 }
+.fac-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .25rem .45rem;
+}
+/* reserves the star's room without JS so the summaries line up the same */
+.fac-star-slot {
+	display: inline-flex;
+	justify-content: center;
+	width: 1.1rem;
+	font-size: .8125rem;
+}
+.fac-row .fac-star:not(.on) {
+	opacity: .45;
 
-.activity-map-noscript {
+	&:hover {
+		opacity: 1;
+	}
+}
+.fac-name {
+	color: var(--foreground);
+	font-size: .875rem;
+	font-weight: 600;
+
+	&:hover {
+		color: var(--link);
+	}
+}
+.fac-region {
+	font-size: .75rem;
+	color: var(--muted-foreground);
+}
+.fac-holiday {
+	padding: .04rem .4rem;
+	border: 1px solid var(--border-warning-soft);
+	border-radius: 3px;
+	background: var(--row-warning);
+	color: var(--warning);
+	font-size: .6875rem;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.fac-when,
+.fac-ranges {
 	margin: 0;
-	padding: 1rem;
-	font-size: .9rem;
-	color: var(--fxki-tx-2);
+	padding-left: 1.55rem;
+	font-size: .8125rem;
+	line-height: 1.4;
+	color: var(--muted-foreground);
 }
+.fac-ranges {
+	list-style: none;
 
-/* themed marker popups (the base leaflet popup chrome lives in map.css, which
- * this page doesn't load) */
-.activity-map {
-	.leaflet-popup-content-wrapper,
-	.leaflet-popup-tip {
-		background: var(--fxki-bg);
-		color: var(--fxki-tx);
-	}
-	.leaflet-popup-content-wrapper {
-		border-radius: .5rem;
-	}
-	.leaflet-popup-content {
-		font: inherit;
-		font-size: .9rem;
-		margin: .6rem .85rem;
-	}
-	.leaflet-popup-content a {
-		color: var(--fxki-bl);
-		font-weight: 500;
-	}
-	.leaflet-container a.leaflet-popup-close-button {
-		color: var(--fxki-tx-2);
-
-		&:hover {
-			color: var(--fxki-tx);
-		}
+	li + li {
+		margin-top: .2rem;
 	}
 }
+.fac-actions {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .35rem;
+	padding-left: 1.55rem;
 
-/* facility markers (a trimmed copy of the full map's pins in map.css, which
- * this page doesn't load): a thin teardrop (pin.ts) with its tip on the
- * facility, sized to leave the wrapper as a bigger click target */
-.fac-pin {
-	display: block;
-	width: 18px;
-	height: 26px;
-	margin: 4px auto 0; /* tip at the wrapper's bottom center (the icon anchor) */
-	fill: var(--fxki-bl);
-	stroke: var(--fxki-bg);
-	stroke-width: 1.2;
-	filter: drop-shadow(0 1px 2px rgb(0 0 0 / .4));
-	opacity: .8;
-}
-
-.activity-facilities h2,
-.activity-changes h2,
-.activity-related h2 {
-	font-family: 'Source Serif 4', serif;
-	font-size: 1.15rem;
-	margin: 2rem 0 .5rem;
-}
-
-.activity-facilities-note {
-	margin: -.25rem 0 .75rem;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-.activity-sector {
-	margin: 1.25rem 0;
-
-	h3 {
+	.btn {
+		padding: .18rem .55rem;
 		font-size: .75rem;
-		text-transform: uppercase;
-		letter-spacing: .04em;
-		color: var(--fxki-tx-3);
-		margin: 0 0 .25rem;
-	}
-	/* direct children only: the facility items nest their own lists (the
-	 * dated-range rows), which must not inherit the row borders */
-	> ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	> ul > li {
-		padding: .4rem 0;
-		border-top: 1px solid var(--fxki-ui-2);
-		line-height: 1.4;
-	}
-}
-
-.activity-fac-name {
-	font-weight: 500;
-	color: inherit;
-	text-decoration: none;
-	text-underline-offset: .15em;
-
-	&:hover {
-		text-decoration: underline;
-	}
-}
-
-.activity-fac-region {
-	margin-left: .5rem;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-/* star toggle after the facility name (base styles in website.css) */
-.activity-fac-head .fac-star {
-	margin-left: .45rem;
-	font-size: .95rem;
-}
-
-.activity-fac-when {
-	display: block;
-	font-size: .85rem;
-	color: var(--fxki-tx-2);
-}
-
-/* dated summaries: the date as a chip (shared .activity-change-date styling
- * from the cancellations/notices section) + the summary text */
-.activity-fac-ranges {
-	margin: .3rem 0 0;
-	padding: 0;
-	list-style: none;
-	font-size: .85rem;
-
-	li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: .15rem .5rem;
-		padding: .15rem 0;
-	}
-}
-
-.activity-fac-range-summary {
-	color: var(--fxki-tx-2);
-}
-
-.activity-fac-holiday {
-	display: block;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-.activity-fac-links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: .2rem 1.1rem;
-	margin-top: .35rem;
-	font-size: .85rem;
-
-	a {
-		color: var(--fxki-bl);
-		text-decoration: none;
-		text-underline-offset: .15em;
 
 		&:hover {
-			text-decoration: underline;
+			border-color: var(--primary);
+			background: var(--bg-shelf);
+			color: var(--link);
+		}
+	}
+	.fac-next {
+		border-color: transparent;
+		background: var(--bg-shelf);
+		color: var(--link);
+
+		&:hover {
+			border-color: var(--border-active);
+			background: var(--bg-active);
+			color: var(--fg-active);
 		}
 	}
 }
-
-/* cancellations and notices posted for the category's facilities */
-
-.activity-changes-blurb {
-	margin: -.25rem 0 .75rem;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
-}
-
-.activity-changes-empty {
-	margin: .5rem 0;
-	font-size: .9rem;
-	color: var(--fxki-tx-3);
-}
-
-.activity-changes h3 {
-	font-size: .75rem;
-	text-transform: uppercase;
-	letter-spacing: .04em;
-	color: var(--fxki-tx-3);
-	margin: 1.25rem 0 .25rem;
-}
-
-/* compact rows: facility + posted text, with the dates as chips underneath */
-.activity-changes-list {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	font-size: .85rem;
-
-	li {
-		padding: .35rem .35rem .4rem;
-		border-top: 1px solid var(--fxki-ui-2);
-		line-height: 1.4;
-		/* the whole row opens the schedule-changes modal (JS) */
-		cursor: pointer;
-
-		&:hover {
-			background: light-dark(rgb(0 0 0 / .03), rgb(255 255 255 / .04));
-		}
+@media (min-width: 640px) {
+	.fac-actions {
+		padding-top: .05rem;
+		padding-left: 0;
 	}
 }
 
-.activity-change-body {
-	display: block;
-	color: var(--fxki-tx-2);
-}
-
-/* the text as posted: a list head and its child line on two lines */
-.activity-change-text {
-	white-space: pre-line;
-}
-
-/* quiet facility link (the row itself is the affordance): body text color,
- * just slightly heavier, underlining on hover */
-.activity-change-fac {
-	color: var(--fxki-tx-2);
-	font-weight: 500;
-
-	&:hover {
-		text-decoration: underline;
-	}
-}
-
-/* chips above the text; rows with few chips (li.dates-inline) collapse to a
- * single flowing line of chips + text */
-.activity-change-dates {
-	display: flex;
-	flex-wrap: wrap;
-	gap: .25rem .35rem;
-	margin-bottom: .25rem;
-}
-
-.activity-changes-list li.dates-inline {
-	.activity-change-dates {
-		display: inline;
-		margin: 0;
-	}
-	.activity-change-date {
-		display: inline-block;
-		margin-right: .3rem;
-	}
-	.activity-change-body {
-		display: inline;
-	}
-}
-
-.activity-change-date {
+/* date chips (facility date ranges, posted changes) */
+.cat-date {
+	display: inline-block;
+	margin: 0 .35rem .15rem 0;
 	padding: .02rem .4rem;
-	border: 1px solid var(--fxki-ui-2);
-	border-radius: .3rem;
-	font-size: .75rem;
-	color: var(--fxki-tx-2);
+	border: 1px solid var(--border);
+	border-radius: 3px;
+	background: var(--card);
+	color: var(--muted-foreground);
+	font-size: .71875rem;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 
-	/* the dates as the facility wrote them, marked uncertain: the parser
-	 * couldn't fully read them */
-	&.ambig {
-		white-space: normal; /* raw text can be long */
+	/* the raw date text as posted, not a full reading */
+	&.ambig::after {
+		content: " ?";
+		color: var(--warning);
+		font-weight: 600;
+	}
+	&.na {
+		font-style: italic;
+	}
+}
 
-		&::after {
-			content: '?';
-			margin-left: .3em;
-			color: var(--fxki-or);
-			font-weight: 600;
+/* cancellations and notices */
+
+.cat-changes {
+	overflow: hidden;
+}
+.cat-changes-intro,
+.facerrs-note {
+	margin: 0;
+	padding: .6rem .95rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
+	font-size: .78125rem;
+	color: var(--muted-foreground);
+}
+.cat-changes-empty {
+	margin: 0;
+	padding: .85rem .95rem;
+	font-size: .8125rem;
+	color: var(--muted-foreground);
+}
+.cat-changes-group {
+	padding: .8rem .85rem .85rem;
+
+	& + & {
+		border-top: 1px solid var(--border);
+	}
+	h3 {
+		margin: 0 0 .45rem;
+		font-size: .75rem;
+		font-weight: 700;
+		letter-spacing: .05em;
+		text-transform: uppercase;
+	}
+}
+.cat-changes-cancel h3 {
+	color: var(--warning);
+}
+.cat-changes-notice h3 {
+	color: var(--info);
+}
+.cat-change,
+.facerrs-list > li {
+	padding: .45rem .65rem;
+	font-size: .8125rem;
+	line-height: 1.45;
+}
+.cat-change.clickable,
+.facerrs-list > li.clickable {
+	cursor: pointer;
+	transition: background-color 100ms ease;
+
+	&:hover {
+		background: var(--row-neutral-hover);
+	}
+	&:focus-visible {
+		outline-offset: -2px;
+	}
+}
+.cat-change-fac,
+.facerrs-fac {
+	color: var(--foreground);
+	font-weight: 600;
+
+	&:hover {
+		color: var(--link);
+	}
+}
+.cat-change-text {
+	color: var(--muted-foreground);
+}
+.cat-changes-more {
+	margin-top: .5rem;
+}
+
+/* incomplete data (facilityErrorsSection) */
+
+.facerrs {
+	margin-top: 1.75rem;
+}
+.facerrs-card {
+	overflow: hidden;
+}
+.facerrs-list {
+	padding: .8rem .85rem .85rem;
+}
+.facerrs-msgs {
+	margin: .1rem 0 0;
+	padding-left: 1.1rem;
+	color: var(--muted-foreground);
+}
+
+/* right column */
+
+.cat-map-card {
+	overflow: hidden;
+
+	.cat-card-head {
+		padding: .55rem .85rem;
+
+		h2 {
+			font-size: .8125rem;
 		}
 	}
-	/* plain-words placeholder ("dates unknown" / "no dates found") */
-	&.na {
-		color: var(--fxki-tx-3);
+}
+.cat-map {
+	height: 235px;
+}
+.cat-map-noscript {
+	margin: 0;
+	padding: 1rem;
+	font-size: .8125rem;
+	color: var(--muted-foreground);
+}
+.cat-glance,
+.cat-links {
+	padding: .85rem 1rem;
+}
+.cat-side-title {
+	margin: 0 0 .5rem;
+	font-size: .75rem;
+	font-weight: 700;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+.cat-stats {
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	gap: .45rem;
+	margin-bottom: .85rem;
+}
+.cat-stat {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: .5rem .35rem;
+	border: 1px solid transparent;
+	border-radius: var(--r-control);
+	background: var(--bg-shelf);
+	color: var(--foreground);
+	text-align: center;
+	text-decoration: none;
+	transition: border-color 120ms ease, background-color 120ms ease;
+
+	&:hover {
+		border-color: var(--border-card);
+		background: var(--bg-hover);
+		text-decoration: none;
+	}
+}
+.cat-stat-n {
+	font-size: 1.1rem;
+	font-weight: 700;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+
+	.cat-stat-warn & {
+		color: var(--warning);
+	}
+	.cat-stat-warn.cat-stat-zero & {
+		color: inherit;
+	}
+}
+.cat-stat-label {
+	font-size: .6875rem;
+	line-height: 1.25;
+	color: var(--muted-foreground);
+}
+.cat-glance-sub {
+	margin: 0 0 .35rem;
+	font-size: .72rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+}
+.cat-includes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .3rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	a {
+		display: inline-block;
+		padding: .14rem .45rem;
+		border: 1px solid var(--border);
+		border-radius: var(--r-pill);
+		background: var(--bg-shelf);
+		color: var(--foreground);
+		font-size: .72rem;
+		line-height: 1.4;
+
+		&:hover {
+			border-color: var(--border-card);
+			background: var(--bg-hover);
+			text-decoration: none;
+		}
+	}
+}
+.cat-links ul {
+	display: flex;
+	flex-direction: column;
+	gap: .5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: .8125rem;
+	line-height: 1.4;
+
+	a {
+		font-weight: 500;
+	}
+}
+.cat-link-note {
+	display: block;
+	font-size: .75rem;
+	color: var(--muted-foreground);
+}
+
+/* mini-map markers (pin.ts pinDotIcon, the /map markers; map.css styles the
+ * full map's) */
+.cat-map {
+	--pin-fill: light-dark(#0B5CAD, #4A96E8);
+	--pin-starred: light-dark(#C26A0B, #F5B041);
+	--pin-stroke: light-dark(#FFFFFF, #121210);
+
+	.fac-dot-wrap {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.fac-dot {
+		display: block;
+		width: 14px;
+		height: 14px;
+		border: 2px solid var(--pin-stroke);
+		border-radius: 50%;
+		background: var(--pin-fill);
+		box-shadow: 0 1px 4px rgb(0 0 0 / .35);
+
+		&.starred {
+			width: 16px;
+			height: 16px;
+			background: var(--pin-starred);
+		}
 	}
 }
 
-.activity-related {
-	ul {
-		margin: .5rem 0;
-		padding-left: 1.15rem;
+/* activities directory */
+
+.acts-main {
+	padding-top: 1.5rem;
+}
+.acts-header {
+	margin-bottom: 1.25rem;
+
+	h1 {
+		margin: 0;
+		font-size: 1.5rem;
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -.02em;
 	}
-	li {
-		margin: .3rem 0;
-		line-height: 1.45;
+	p {
+		margin: .3rem 0 0;
+		font-size: .875rem;
+		color: var(--muted-foreground);
 	}
 }
-
-.activity-related-note {
-	margin-left: .35rem;
-	font-size: .85rem;
-	color: var(--fxki-tx-3);
+.acts-left {
+	min-width: 0;
 }
-
-/* wide-viewport layout for the landing page: a two-column grid whose right
- * column is a sticky, viewport-height sidebar with today on top, the map
- * pinned at the bottom, and the session list flexing to fill the space
- * between. sticky + flex inside the sidebar only: the main column stays plain
- * flow, so page scrolling is untouched. kept last so its overrides win over
- * the base rules above */
-@media (min-width: 64rem) {
-	.activity-main.activity-landing {
+@media (min-width: 1024px) {
+	.acts-split {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 24rem;
-		grid-template-rows: auto 1fr;
-		grid-template-areas:
-			"intro side"
-			"rest  side";
-		column-gap: 2.5rem;
-	}
-	.activity-intro {
-		grid-area: intro;
-	}
-	.activity-rest {
-		grid-area: rest;
-	}
-	.activity-side {
-		grid-area: side;
-		align-self: start;
-		position: sticky;
-		top: 1.5rem;
-		/* fallback height leaving room for the navbars above the page, so the
-		 * map is never cut off at the top of the page; activitytoday.ts
-		 * progressively enhances this to track the exact on-screen position,
-		 * filling the viewport once the navbars scroll away */
-		height: calc(100vh - 8rem);
-		display: flex;
-		flex-direction: column;
+		grid-template-columns: minmax(0, 1.38fr) minmax(20rem, 1fr);
 		gap: 1.5rem;
-		min-width: 0;
+		align-items: start;
 	}
-	.activity-today {
-		flex: 1;
-		min-height: 0;
+}
+.acts-cats {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: .6rem;
+}
+@media (min-width: 640px) {
+	.acts-cats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.acts-cat {
+	display: flex;
+	align-items: flex-start;
+	gap: .75rem;
+	padding: .75rem .875rem;
+	border: 1px solid var(--border-card);
+	border-radius: var(--r-card);
+	background: var(--card);
+	color: var(--foreground);
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+
+	&:hover {
+		border-color: var(--primary);
+		box-shadow: 0 1px 4px rgb(11 92 173 / .08);
+		text-decoration: none;
+
+		.acts-cat-name {
+			color: var(--link);
+		}
+		.acts-cat-ico {
+			background: var(--bg-active);
+			color: var(--fg-active);
+		}
+	}
+}
+.acts-cat-ico {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 2.125rem;
+	height: 2.125rem;
+	border-radius: var(--r-control);
+	background: var(--bg-shelf);
+	color: var(--muted-foreground);
+	font-size: 1.125rem;
+	--icon-stroke: 1.75;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+.acts-cat-text {
+	flex: 1;
+	min-width: 0;
+}
+.acts-cat-top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: .5rem;
+}
+.acts-cat-name {
+	font-size: .9375rem;
+	font-weight: 600;
+	line-height: 1.25;
+	transition: color 120ms ease;
+}
+.acts-cat-count {
+	font-size: .75rem;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.acts-cat-terms {
+	display: block;
+	margin-top: .15rem;
+	font-size: .75rem;
+	line-height: 1.35;
+	color: var(--muted-foreground);
+}
+
+.acts-search {
+	width: 13rem;
+	max-width: 100%;
+
+	> .icon {
+		left: .55rem;
+		font-size: .875rem;
+	}
+	> .input {
+		padding-block: .28rem;
+		padding-left: 1.8rem;
+	}
+}
+.acts-more {
+	margin-top: 2rem;
+}
+.acts-more-head {
+	flex-wrap: wrap;
+
+	.section-title {
+		min-width: 10rem;
+	}
+}
+.acts-more-card {
+	padding: .9rem 1.05rem;
+}
+/* vertical fill, so reading down a column is alphabetical */
+.acts-more-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	columns: 12.5rem;
+	column-gap: 1.25rem;
+
+	li {
+		break-inside: avoid;
+	}
+	a {
+		display: block;
+		margin: 0 -.4rem;
+		padding: .22rem .4rem;
+		border-radius: var(--r-control);
+		color: var(--foreground);
+		font-size: .84375rem;
+		line-height: 1.35;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		transition: background-color 100ms ease, color 100ms ease;
+
+		&:hover {
+			background: var(--bg-shelf);
+			color: var(--link);
+			text-decoration: none;
+		}
+	}
+}
+.acts-none {
+	margin: .5rem 0;
+	font-size: .8125rem;
+	color: var(--muted-foreground);
+}
+
+.acts-facs {
+	margin-top: 1.75rem;
+	overflow: hidden;
+}
+@media (min-width: 1024px) {
+	.acts-facs {
+		position: sticky;
+		top: calc(var(--header-h) + .75rem);
 		display: flex;
 		flex-direction: column;
-		margin: 1rem 0 0; /* align with the intro h1 */
+		max-height: calc(100vh - var(--header-h) - 1.75rem);
+		margin-top: 0;
 	}
-	/* the list takes its natural height, shrinking (and scrolling) when the
-	 * sidebar runs out of room, instead of capping at a fixed height */
-	.activity-today-scroll {
-		flex: 0 1 auto;
-		min-height: 8rem;
-		max-height: none;
+	.acts-facs-body {
+		min-height: 0;
+		overflow-y: auto;
 	}
-	/* pointless when the list already fills the viewport */
-	.activity-today-expand {
+}
+.acts-facs-head {
+	padding: .75rem .9rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--bg-shelf);
+
+	.acts-search {
+		width: 100%;
+		margin-top: .55rem;
+
+		> .input {
+			padding-block: .32rem;
+			background: var(--card);
+		}
+	}
+}
+.acts-facs-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
+
+	h2 {
+		margin: 0;
+		font-size: .875rem;
+		font-weight: 700;
+	}
+	.segmented {
+		background: var(--bg-tray);
+	}
+}
+.acts-facs-n {
+	font-weight: 500;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.acts-sectors {
+	display: flex;
+	gap: .3rem;
+	margin-top: .55rem;
+	overflow-x: auto;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
 		display: none;
 	}
-	.activity-map-section {
-		flex: none;
-		order: 1;
-		margin: 0;
+	.pill {
+		padding: .2rem .6rem;
+		color: var(--muted-foreground);
+		font-size: .75rem;
+
+		&[aria-pressed="true"] {
+			color: var(--fg-active);
+			font-weight: 600;
+		}
+		.icon {
+			color: var(--warning);
+		}
 	}
 }
+.acts-facs-body {
+	padding: .65rem .9rem .85rem;
+}
+.acts-sector {
+	& + & {
+		margin-top: .85rem;
+	}
+	h3 {
+		display: flex;
+		justify-content: space-between;
+		margin: 0 0 .3rem;
+		padding: .3rem 0 .25rem;
+		border-bottom: 1px solid var(--border);
+		font-size: .6875rem;
+		font-weight: 700;
+		letter-spacing: .06em;
+		text-transform: uppercase;
+		color: var(--muted-foreground);
+	}
+	.one-sector & h3 {
+		display: none;
+	}
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+}
+.acts-sector-n {
+	font-variant-numeric: tabular-nums;
+}
+.acts-fac {
+	display: flex;
+	align-items: baseline;
+	gap: .35rem;
+	min-width: 0;
+	margin: 0 -.35rem;
+	padding: .24rem .35rem;
+	border-radius: var(--r-control);
+	transition: background-color 100ms ease;
 
-/* the sidebar can't fit both the session list and the map on short screens:
- * the aside dissolves, today alone becomes the sticky viewport box, and the
- * map moves to the bottom of the main column (stacked layouts scroll, so the
- * map already sits at the page bottom there) */
-@media (min-width: 64rem) and (max-height: 800px) {
-	.activity-main.activity-landing {
-		grid-template-rows: auto 1fr auto;
-		grid-template-areas:
-			"intro side"
-			"rest  side"
-			"map   side";
+	&:hover {
+		background: var(--bg-shelf);
 	}
-	.activity-side {
-		display: contents;
-		position: static;
+	.fac-star {
+		align-self: center;
+		font-size: .8125rem;
+
+		&:not(.on) {
+			opacity: .35;
+		}
 	}
-	.activity-today {
-		grid-area: side;
-		align-self: start;
-		position: sticky;
-		top: 1.5rem;
-		height: calc(100vh - 8rem); /* same fallback; activitytoday.ts refines */
+	&:hover .fac-star,
+	.fac-star:focus-visible {
+		opacity: .85;
 	}
-	.activity-map-section {
-		grid-area: map;
-		order: 0;
-		margin: 2rem 0 0;
+	a {
+		min-width: 0;
+		color: var(--foreground);
+		font-size: .84375rem;
+		font-weight: 450;
+		line-height: 1.35;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+
+		&:hover {
+			color: var(--link);
+		}
 	}
+}
+.acts-fac-inactive a {
+	color: var(--muted-foreground);
+}
+.acts-fac-region {
+	flex: none;
+	font-size: .75rem;
+	color: var(--muted-foreground);
+	white-space: nowrap;
 }

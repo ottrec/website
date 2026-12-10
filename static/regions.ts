@@ -75,9 +75,12 @@ const syncZoom = () => map.getContainer().classList.toggle('zoomed', map.getZoom
 map.on('zoomend', syncZoom)
 syncZoom()
 
+// vector colors per theme (--foreground and --primary in website.css)
+const inks = (dark: boolean) => (dark ? { line: '#ECECE6', dot: '#6EB0F5' } : { line: '#121211', dot: '#0B5CAD' })
+
 // sectors
 const { westLng, southLat, eastLng } = data.sectors
-const lineOpts: L.PolylineOptions = { color: '#1c1b1a', weight: 2, opacity: 0.7, dashArray: '6 5', interactive: false }
+const lineOpts: L.PolylineOptions = { color: inks(effectiveDark()).line, weight: 2, opacity: 0.7, dashArray: '6 5', interactive: false }
 const sectorLines = [
 	L.polyline([[south, westLng], [north, westLng]], lineOpts), // West | rest
 	L.polyline([[southLat, westLng], [southLat, east]], lineOpts), // South | Central+East
@@ -98,12 +101,20 @@ for (const f of data.facilities) {
 		L.circleMarker([f.lat, f.lng], {
 			radius: 2.5,
 			stroke: false,
-			fillColor: '#1a4f8c', // flexoki blue-600
+			fillColor: inks(effectiveDark()).dot,
 			fillOpacity: 1,
-		}).bindTooltip(f.name, { direction: 'top' }),
+		}).bindTooltip(escapeText(f.name), { direction: 'top' }),
 	)
 }
 const facilitiesLayer = L.layerGroup(facilityDots)
+
+const syncInks = () => {
+	const c = inks(effectiveDark())
+	for (const l of sectorLines) l.setStyle({ color: c.line })
+	for (const d of facilityDots) d.setStyle({ fillColor: c.dot })
+}
+darkQuery.addEventListener('change', syncInks)
+window.addEventListener('themechange', syncInks)
 
 regionsLayer.addTo(map)
 sectorsLayer.addTo(map)

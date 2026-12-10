@@ -1,10 +1,10 @@
 import './component'
 import type { OttrecqlEditor } from './component'
 
-function siteTheme(): 'flexoki-dark' | 'flexoki-light' {
+function siteTheme(): 'dark' | 'light' {
     const cs = document.documentElement.style.colorScheme
     const dark = cs === 'dark' || (cs !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-    return dark ? 'flexoki-dark' : 'flexoki-light'
+    return dark ? 'dark' : 'light'
 }
 
 const editors: OttrecqlEditor[] = []

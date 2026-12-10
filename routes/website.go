@@ -229,11 +229,13 @@ func (h *websiteHomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// TODO: cache headers
 
-	h.render(w, r, func(data ottrecidx.DataRef) (templ.Component, int, error) {
-		return templates.WebsiteHomePage(templates.WebsiteParams{
-			Base: h.base(r),
-			Data: data,
-		}), http.StatusOK, nil
+	// the week's session count is anchored to the current date, so mix it into the etag
+	h.renderETag(w, r, templates.TodayFeedDate(), func(data ottrecidx.DataRef) (templ.Component, int, error) {
+		return templates.WebsiteHomePage(templates.WebsiteHomeParams{
+			Base:   h.base(r),
+			Data:   data,
+			Enrich: h.enrich(data),
+		})
 	})
 }
 
@@ -303,7 +305,7 @@ func (h *websiteSchedulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 			Path:            "/schedules",
 			Active:          "all",
 			Title:           "Schedules",
-			Description:     "Drop-in schedules across all City of Ottawa recreation facilities.",
+			Description:     "Drop-in schedules across all " + strconv.Itoa(templates.SchedulesFacilityCount(data)) + " City of Ottawa recreation facilities on one page.",
 			MetaDescription: "All City of Ottawa drop-in recreation schedules on one page, searchable and updated daily.",
 			Search:          true,
 			Advanced:        advanced,
@@ -677,8 +679,9 @@ func (h *websiteRobotsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	w.Write([]byte(body))
 }
 
-// websiteSitemapHandler generates the sitemap from the indexable pages, with
-// the data timestamp as the last modification date.
+// websiteSitemapHandler generates the sitemap from the indexable pages. The
+// data-driven pages get the data timestamp as the last modification date, and
+// the static ones their own content date.
 type websiteSitemapHandler struct {
 	websiteHandlerBase
 }
@@ -690,20 +693,28 @@ func (h *websiteSitemapHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	paths := []string{"", "today", "map", "schedules", "activities", "about", "about/ottrecql"}
+	updated := data.Index().Updated().In(ottrecidx.TZ).Format("2006-01-02")
+	var entries []sitemapEntry
+	add := func(path, lastmod string) {
+		entries = append(entries, sitemapEntry{Loc: h.base(r) + path, LastMod: lastmod})
+	}
+	for _, p := range []string{"", "today", "map", "schedules", "activities"} {
+		add(p, updated)
+	}
+	add("about", templates.AboutLastModified)
+	add("about/ottrecql", templates.OttrecqlLastModified)
 	for _, slug := range aboutContentPages {
-		paths = append(paths, "about/"+slug)
+		var date string
+		if c, ok := templates.AboutContentBySlug(slug); ok {
+			date = c.DateISO
+		}
+		add("about/"+slug, date)
 	}
 	for _, cat := range templates.ScheduleCategories {
-		paths = append(paths, "schedules/"+cat.Slug)
+		add("schedules/"+cat.Slug, updated)
 	}
 
-	urls := make([]string, len(paths))
-	for i, p := range paths {
-		urls[i] = h.base(r) + p
-	}
-
-	buf, err := sitemapXML(data.Index().Updated().In(ottrecidx.TZ).Format("2006-01-02"), urls)
+	buf, err := sitemapEntriesXML(entries)
 	if err != nil {
 		slog.Error("website: failed to render sitemap", "error", err)
 		http.Error(w, "internal server error: "+err.Error(), http.StatusInternalServerError)
@@ -741,13 +752,14 @@ func (h *websiteActivitiesHandler) ServeHTTP(w http.ResponseWriter, r *http.Requ
 		return templates.WebsiteActivitiesPage(templates.WebsiteParams{
 			Base: h.base(r),
 			Data: data,
-		}), http.StatusOK, nil
+		})
 	})
 }
 
-// websiteTodayHandler serves the chronological "what's on" feed. Like the map,
-// it keeps the client-side f-* filter params (which don't affect the rendered
-// output) for shareable links, but canonicalizes anything else away.
+// websiteTodayHandler serves the chronological "what's on" feed. It keeps the
+// f-* filter and view params for shareable links (the server renders the
+// selected day with the filters it can apply; the client applies the rest),
+// but canonicalizes anything else away.
 type websiteTodayHandler struct {
 	websiteHandlerBase
 }
@@ -760,18 +772,16 @@ func (h *websiteTodayHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	advanced := r.URL.Query().Get("advanced") != ""
 	noEnrich, _ := strconv.ParseBool(r.URL.Query().Get("noenrich")) // hidden switch to disable the change enrichment
 
-	// keep the advanced search params and the client-side f-* filter params (the
-	// latter don't affect the rendered output) for shareable links, but
-	// canonicalize anything else away.
+	// keep the advanced search params and the f-* filter and view params for
+	// shareable links, but canonicalize anything else away.
 	if r.URL.RawQuery != "" {
 		qq := r.URL.Query()
 		clean := true
 		for k := range qq {
-			// advanced search params, plus the client-side f-* filter params
-			// (which don't affect the rendered output); q only matters in
-			// advanced mode, where the feed is filtered server-side. a truthy
-			// noenrich stays since it changes the rendered output (and thus
-			// must stay in the url for the etag); other values are the default.
+			// q only matters in advanced mode, where the feed is filtered
+			// server-side. a truthy noenrich stays since it changes the
+			// rendered output; other values are the default. all of these
+			// are part of the url, which caches and etags are keyed on.
 			if k == "advanced" || (k == "q" && advanced) || (k == "noenrich" && noEnrich) || strings.HasPrefix(k, "f-") {
 				continue
 			}
@@ -797,6 +807,7 @@ func (h *websiteTodayHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			Filtered: data,
 			Advanced: advanced,
 			Query:    q,
+			URL:      r.URL.Query(),
 		}
 		if !noEnrich {
 			params.Enrich = h.enrich(data)
@@ -815,8 +826,8 @@ func (h *websiteTodayHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 }
 
 // websiteTodayChangesHandler serves the HTML fragment for the today page's
-// schedule-changes modal: the schedule changes for a facility's group plus its
-// notifications and special hours.
+// details modals: the schedule changes for a facility's group (or all of its
+// groups with all=1) plus its notifications and special hours.
 type websiteTodayChangesHandler struct {
 	websiteHandlerBase
 }
@@ -827,6 +838,7 @@ func (h *websiteTodayChangesHandler) ServeHTTP(w http.ResponseWriter, r *http.Re
 
 	slug := r.URL.Query().Get("facility")
 	group := r.URL.Query().Get("group")
+	all := r.URL.Query().Get("all") == "1"
 	h.render(w, r, func(data ottrecidx.DataRef) (templ.Component, int, error) {
 		fac, ok := templates.MapFacilityBySlug(data, slug)
 		if !ok {
@@ -834,9 +846,10 @@ func (h *websiteTodayChangesHandler) ServeHTTP(w http.ResponseWriter, r *http.Re
 		}
 		grp, hasGroup := templates.FacilityGroupByKey(fac, group)
 		return templates.WebsiteTodayChanges(templates.WebsiteTodayChangesParams{
-			Facility: fac,
-			Group:    grp,
-			HasGroup: hasGroup,
+			Facility:  fac,
+			Group:     grp,
+			HasGroup:  hasGroup,
+			AllGroups: all,
 		}), http.StatusOK, nil
 	})
 }
@@ -936,14 +949,21 @@ func (h *websiteFacilityHandler) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Cache-Control", "public, no-cache")
 
 	slug := r.URL.Query().Get("facility")
+	group := r.URL.Query().Get("group") // optional, limits it to one schedule group
 	h.render(w, r, func(data ottrecidx.DataRef) (templ.Component, int, error) {
 		fac, ok := templates.MapFacilityBySlug(data, slug)
 		if !ok {
 			return templates.WebsiteErrorPage("Not Found", "no facility matching "+strconv.Quote(slug)), http.StatusNotFound, nil
 		}
+		// keys that no longer match a group show the whole facility
+		groupKey := ""
+		if grp, ok := templates.FacilityGroupByKey(fac, group); ok {
+			groupKey = templates.ScheduleGroupKey(grp)
+		}
 		return templates.WebsiteFacilityModal(templates.WebsiteFacilityModalParams{
 			Slug:     slug,
 			Facility: fac,
+			GroupKey: groupKey,
 		}), http.StatusOK, nil
 	})
 }

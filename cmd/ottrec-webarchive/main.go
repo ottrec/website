@@ -238,28 +238,22 @@ func notModified(w http.ResponseWriter, r *http.Request, etag httpx.ETag) bool {
 	return etag.Handled(w, r)
 }
 
-// fontFace is the webarchive's only asset: everything it renders is Roboto.
+// fontFace declares the webarchive's only assets: IBM Plex Sans for everything,
+// and IBM Plex Mono for urls, headers and code.
 var fontFace = sync.OnceValue(func() string {
-	return `@font-face{font-family:'Roboto';font-style:normal;font-weight:100 900;` +
-		`font-display:swap;src:url(` + static.Path(static.RobotoWOFF2) + `)}` +
-		`@font-face{font-family:'Roboto';font-style:italic;font-weight:100 900;` +
-		`font-display:swap;src:url(` + static.Path(static.RobotoItalicWOFF2) + `)}` +
-		`@font-face{font-family:'Material Symbols Outlined';font-style:normal;` +
-		`font-weight:300;src:url(` + static.Path(static.MaterialSymbolsOutlinedWOFF2) + `)}`
+	return `@font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400 700;` +
+		`font-display:swap;src:url(` + static.Path(static.IBMPlexSansWOFF2) + `)}` +
+		`@font-face{font-family:'IBM Plex Sans';font-style:italic;font-weight:400;` +
+		`font-display:swap;src:url(` + static.Path(static.IBMPlexSansItalicWOFF2) + `)}` +
+		`@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;` +
+		`font-display:swap;src:url(` + static.Path(static.IBMPlexMono400WOFF2) + `)}`
 })
 
-// iconCSS is the material symbols glyphs, which the subset can only be
-// addressed by codepoint (ligature names aren't in it).
-var iconCSS = sync.OnceValue(func() string {
-	return `#__cpmb,#__cpth::before{font-family:'Material Symbols Outlined';` +
-		`font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 24;` +
-		`font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;` +
-		`text-transform:none;display:inline-block;-webkit-font-feature-settings:'liga';` +
-		`-webkit-font-smoothing:antialiased}` +
-		`#__cpth[data-theme=auto]::before{content:"` + static.Icon("brightness_auto") + `"}` +
-		`#__cpth[data-theme=light]::before{content:"` + static.Icon("light_mode") + `"}` +
-		`#__cpth[data-theme=dark]::before{content:"` + static.Icon("dark_mode") + `"}`
-})
+// icon is an inline stroke icon for the overlay. The reader css hides every
+// other svg.
+func icon(name string, class ...string) string {
+	return static.SVGIcon(name, append([]string{"__cpi"}, class...)...)
+}
 
 type server struct {
 	repo  string
@@ -825,14 +819,13 @@ func (s *view) variantList(cur int, dated bool, vs []*url.URL) string {
 	const limit = 30
 
 	var b strings.Builder
-	fmt.Fprintf(&b, `<p style="font:14px/1.5 Roboto,system-ui,sans-serif;color:#6F6E69;margin:2rem 2rem 0">`+
-		`cached with other query params (%d):</p><ul style="font:14px/1.6 Roboto,system-ui,sans-serif;margin:.4rem 2rem">`, len(vs))
+	fmt.Fprintf(&b, `<p class="__ce-sub">Cached with other query params (%d):</p><ul class="__ce-list">`, len(vs))
 	for _, v := range vs[:min(len(vs), limit)] {
 		fmt.Fprintf(&b, `<li><a href="%s" rel="nofollow">?%s</a></li>`,
 			htmlpkg.EscapeString(s.pageURL(cur, dated, v)), htmlpkg.EscapeString(v.RawQuery))
 	}
 	if len(vs) > limit {
-		fmt.Fprintf(&b, `<li style="color:#6F6E69">and %d more</li>`, len(vs)-limit)
+		fmt.Fprintf(&b, `<li class="__ce-more">and %d more</li>`, len(vs)-limit)
 	}
 	b.WriteString(`</ul>`)
 	return b.String()
@@ -910,12 +903,13 @@ func (s *view) serveError(w http.ResponseWriter, r *http.Request, cur int, dated
 		return
 	}
 
-	body := []byte(`<!DOCTYPE html><html><head><title>ottrec-webarchive</title></head><body>` +
-		`<p style="font:14px/1.5 Roboto,system-ui,sans-serif;color:#6F6E69;margin:2rem">` +
-		htmlpkg.EscapeString(msg) + `</p>` +
+	body := []byte(`<!DOCTYPE html><html lang="en"><head><title>ottrec-webarchive</title></head><body>` +
+		`<style>` + pageCSS + `</style>` +
+		`<div id="__ce" class="__cx"><h1>` + htmlpkg.EscapeString(cmp.Or(http.StatusText(status), "Error")) + `</h1>` +
+		`<p class="__ce-msg">` + htmlpkg.EscapeString(msg) + `</p>` +
 		strings.Join(extra, "") +
-		`<p style="font:14px/1.5 Roboto,system-ui,sans-serif;margin:2rem"><a href="/__cache" rel="nofollow">cache index</a></p>` +
-		`</body></html>`)
+		`<p class="__ce-act"><a class="__cx-btn" href="` + htmlpkg.EscapeString(s.pageURL(cur, dated, nil)) + `" rel="nofollow">Cache index</a></p>` +
+		`</div></body></html>`)
 	h := w.Header()
 	body = s.inject(r.Context(), h, body, r, cur, dated, u, ref, "")
 	h.Set("Content-Type", "text/html; charset=utf-8")
@@ -939,17 +933,47 @@ func (s *view) serveIndex(w http.ResponseWriter, r *http.Request, cur int, dated
 		return
 	}
 
-	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html><head><title>cache index</title></head>` +
-		`<body style="font:14px/1.6 Roboto,system-ui,sans-serif;margin:min(2rem,5vw);` +
-		`max-width:60rem;overflow-wrap:break-word">`)
-	fmt.Fprintf(&b, `<p style="color:#6F6E69">%d entries, %s</p><ul style="padding-left:1.2rem">`,
-		len(entries), htmlpkg.EscapeString(s.versions[cur].Time.In(ottrecidx.TZ).Format("Mon 2006-01-02")))
+	var nHTML int
 	for _, e := range entries {
-		fmt.Fprintf(&b, `<li><a href="%s" rel="nofollow">%s</a> <span style="color:#6F6E69">%s</span></li>`,
-			htmlpkg.EscapeString(s.entryHref(e, cur, dated)), htmlpkg.EscapeString(entryPath(e)), htmlpkg.EscapeString(entryLabel(e)))
+		if e.HTML {
+			nHTML++
+		}
 	}
-	b.WriteString(`</ul></body></html>`)
+
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html lang="en"><head><title>Cache index</title></head><body>`)
+	b.WriteString(`<style>` + pageCSS + `</style>`)
+	b.WriteString(`<div id="__ci" class="__cx">`)
+	// the tabs are radio buttons, so switching works without scripts, and every
+	// entry is in the markup whichever one is selected
+	b.WriteString(`<input type="radio" name="__cit" id="__cit-h" checked>` +
+		`<input type="radio" name="__cit" id="__cit-o">` +
+		`<input type="radio" name="__cit" id="__cit-a">`)
+	fmt.Fprintf(&b, `<div class="__ci-head"><div><h1>Cache index</h1>`+
+		`<p><strong>%d cached entries</strong> at snapshot <span class="__cx-mono">%s</span> · %d HTML pages, %d API / other.</p></div>`,
+		len(entries), htmlpkg.EscapeString(s.versions[cur].Time.In(ottrecidx.TZ).Format("Mon 2006-01-02 15:04")), nHTML, len(entries)-nHTML)
+	fmt.Fprintf(&b, `<div class="__ci-tools"><div class="__ci-tabs" role="group" aria-label="Entry type">`+
+		`<label for="__cit-h">HTML pages (%d)</label><label for="__cit-o">API / other (%d)</label><label for="__cit-a">All (%d)</label></div>`,
+		nHTML, len(entries)-nHTML, len(entries))
+	// filtering needs scripts, so it stays hidden until they run
+	b.WriteString(`<label class="__cx-search" id="__cif" hidden>` + icon("search") +
+		`<input type="search" placeholder="Filter by title or URL…" aria-label="Filter entries" autocomplete="off"></label>`)
+	b.WriteString(`</div></div><div class="__ci-list">`)
+	for _, e := range entries {
+		class := "__ci-row __ci-o"
+		if e.HTML {
+			class = "__ci-row __ci-h"
+		}
+		fmt.Fprintf(&b, `<a class="%s" href="%s" rel="nofollow">`, class, htmlpkg.EscapeString(s.entryHref(e, cur, dated)))
+		if label, path := entryLabel(e), entryPath(e); label != path {
+			fmt.Fprintf(&b, `<span class="__ci-t">%s</span><span class="__ci-p">%s</span></a>`,
+				htmlpkg.EscapeString(label), htmlpkg.EscapeString(path))
+		} else {
+			fmt.Fprintf(&b, `<span class="__ci-p">%s</span></a>`, htmlpkg.EscapeString(path))
+		}
+	}
+	b.WriteString(`<p class="__ci-none" hidden>No matching entries.</p>`)
+	b.WriteString(`</div></div></body></html>`)
 
 	h := w.Header()
 	body := s.inject(ctx, h, []byte(b.String()), r, cur, dated, nil, pageRef{}, "")
@@ -1395,10 +1419,14 @@ func (s *view) inject(ctx context.Context, h http.Header, body []byte, r *http.R
 		"base-uri 'none'; "+
 		"frame-ancestors 'none'")
 
-	var pages []entry
+	var (
+		pages []entry
+		total int // every entry, html or not, for the link to the index
+	)
 	if es, err := s.list(ctx, s.versions[cur].Hash); err != nil {
 		slog.Warn("list entries", "version", s.versions[cur].Hash, "error", err)
 	} else {
+		total = len(es)
 		for _, e := range es {
 			if e.HTML {
 				pages = append(pages, e)
@@ -1439,22 +1467,30 @@ func (s *view) inject(ctx context.Context, h http.Header, body []byte, r *http.R
 			raw += "?" + rawParam
 		}
 
+		// the version and its diff, which the status line stops showing while
+		// a bar is hovered
+		snap := "Snapshot " + s.versions[cur].Time.In(ottrecidx.TZ).Format(time.DateOnly)
+		if i, ok := slices.BinarySearchFunc(changes, cur, func(c change, i int) int { return cmp.Compare(c.Version, i) }); ok && changes[i].Tier > tierGone {
+			snap += fmt.Sprintf(" (+%d/-%d)", changes[i].Added, changes[i].Deleted)
+		}
+
 		var bar strings.Builder
 		bar.WriteString(`<input type="checkbox" id="__cpz">`)
 		bar.WriteString(`<p id="__cpu">`)
-		fmt.Fprintf(&bar, `<a href="%s" target="_blank" rel="nofollow noreferrer noopener">%s &#8599;</a><span id="__cpua">`,
-			htmlpkg.EscapeString(u.String()), htmlpkg.EscapeString(u.String()))
+		fmt.Fprintf(&bar, `<a href="%s" target="_blank" rel="nofollow noreferrer noopener" title="%s">%s &#8599;</a><span id="__cpua">`,
+			htmlpkg.EscapeString(u.String()), htmlpkg.EscapeString(u.String()), htmlpkg.EscapeString(u.String()))
+		fmt.Fprintf(&bar, `<span id="__cpus">%s</span>`, htmlpkg.EscapeString(snap))
 		if head != "" {
 			bar.WriteString(`<label for="__cpz"></label>`)
 		}
-		fmt.Fprintf(&bar, `<a href="%s" rel="nofollow" download>raw</a></span></p>`, htmlpkg.EscapeString(raw))
+		fmt.Fprintf(&bar, `<a href="%s" rel="nofollow" download>Raw</a></span></p>`, htmlpkg.EscapeString(raw))
 		if head != "" {
 			fmt.Fprintf(&bar, `<pre id="__cpzh">%s</pre>`, htmlpkg.EscapeString(head))
 		}
 		body = insertInBody(body, bar.String())
 	}
 
-	overlay := s.overlay(nonce, cur, changes, dated, u, pages)
+	overlay := s.overlay(nonce, cur, changes, dated, u, pages, total)
 	if i := lastIndexFold(body, []byte("</body>")); i >= 0 {
 		return slices.Concat(body[:i], []byte(overlay), body[i:])
 	}
@@ -1466,7 +1502,7 @@ func (s *view) inject(ctx context.Context, h http.Header, body []byte, r *http.R
 // than fit. Every bar is a plain link, so it works without javascript;
 // javascript only relabels the status line while hovering and scrolls the
 // current version into view.
-func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *url.URL, pages []entry) string {
+func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *url.URL, pages []entry, total int) string {
 	data := struct {
 		V       []string `json:"v"`
 		Changes []change `json:"c"`
@@ -1493,7 +1529,6 @@ func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *u
 	b.WriteString(`<div id="__cp">`)
 	b.WriteString(`<style>`)
 	b.WriteString(fontFace())
-	b.WriteString(iconCSS())
 	if *Reader {
 		b.WriteString(readerCSS)
 	}
@@ -1507,9 +1542,9 @@ func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *u
 	if len(pages) > 0 {
 		b.WriteString(`<input type="checkbox" id="__cpm">`)
 	}
-	older, newer := "older", "newer"
+	older, newer := "Older", "Newer"
 	if len(changes) > 0 {
-		older, newer = "older change", "newer change"
+		older, newer = "Older change", "Newer change"
 	}
 
 	// month gridlines: anchored at the first version of each month, and — when
@@ -1593,42 +1628,77 @@ func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *u
 	b.WriteString(`</div></div>`)
 	b.WriteString(`<div id="__cph">`)
 	if len(pages) > 0 {
-		fmt.Fprintf(&b, `<label for="__cpm" id="__cpmb" title="pages">%s</label>`,
-			htmlpkg.EscapeString(static.Icon("menu")))
+		fmt.Fprintf(&b, `<label for="__cpm" id="__cpmb" class="__cpib" title="Pages">%s</label>`, icon("menu"))
 	}
-	fmt.Fprintf(&b, `<a class="__cpn" href="%s" rel="nofollow" title="%s">&lsaquo;</a>`,
-		htmlpkg.EscapeString(s.pageURL(seekStep(changes, cur, -1, len(s.versions)), true, u)), older)
+	fmt.Fprintf(&b, `<a class="__cpn __cpib" href="%s" rel="nofollow" title="%s" aria-label="%s">%s</a>`,
+		htmlpkg.EscapeString(s.pageURL(seekStep(changes, cur, -1, len(s.versions)), true, u)), older, older, icon("chevron-left"))
 	date, change := statusLine(s.versions, changes, cur)
 	fmt.Fprintf(&b, `<p id="__cps"><span id="__cpsd">%s</span><span id="__cpsc">%s</span></p>`,
 		htmlpkg.EscapeString(date), htmlpkg.EscapeString(change))
 	if len(changes) > 0 {
-		b.WriteString(`<label for="__cpx"></label>`)
+		var hidden int
+		for i := range s.versions {
+			if !shown(i) {
+				hidden++
+			}
+		}
+		fmt.Fprintf(&b, `<label for="__cpx" data-n="%d"></label>`, hidden)
 	}
-	fmt.Fprintf(&b, `<a class="__cpn" href="%s" rel="nofollow" title="%s">&rsaquo;</a>`,
-		htmlpkg.EscapeString(s.pageURL(seekStep(changes, cur, +1, len(s.versions)), true, u)), newer)
+	fmt.Fprintf(&b, `<a class="__cpn __cpib" href="%s" rel="nofollow" title="%s" aria-label="%s">%s</a>`,
+		htmlpkg.EscapeString(s.pageURL(seekStep(changes, cur, +1, len(s.versions)), true, u)), newer, newer, icon("chevron-right"))
+	b.WriteString(legend())
 	// it does nothing without scripts, so it stays hidden until they run
-	b.WriteString(`<button type="button" id="__cpth" data-theme="auto" title="Toggle color scheme" hidden></button>`)
+	fmt.Fprintf(&b, `<button type="button" id="__cpth" class="__cpib" data-theme="auto" title="Color scheme" aria-label="Color scheme" hidden>%s%s%s</button>`,
+		icon("sun", "__cpth-light"), icon("moon", "__cpth-dark"), icon("theme-auto", "__cpth-auto"))
 	b.WriteString(`</div>`)
 
 	if len(pages) > 0 {
-		b.WriteString(`<nav id="__cpsb">`)
+		b.WriteString(`<nav id="__cpsb" aria-label="Archived pages"><div id="__cpsbh">`)
+		fmt.Fprintf(&b, `<p><b>Archived pages</b><a href="%s" rel="nofollow">All %d entries</a></p>`,
+			htmlpkg.EscapeString(s.pageURL(cur, dated, nil)), total)
+		// filtering needs scripts, so it stays hidden until they run
+		fmt.Fprintf(&b, `<label class="__cx-search" id="__cpsf" hidden>%s<input type="search" placeholder="Filter %d pages…" aria-label="Filter pages" autocomplete="off"></label>`,
+			icon("search"), len(pages))
+		b.WriteString(`</div><div id="__cpsbl">`)
 		for _, e := range pages {
 			href := s.entryHref(e, cur, dated)
 			class := ""
 			if u != nil && e.URL == u.String() {
-				class = ` class="__cpsb-cur"`
+				class = ` class="__cpsb-cur" aria-current="page"`
 			}
 			fmt.Fprintf(&b, `<a href="%s"%s rel="nofollow" title="%s">%s</a>`,
 				htmlpkg.EscapeString(href), class,
 				htmlpkg.EscapeString(entryPath(e)), htmlpkg.EscapeString(entryLabel(e)))
 		}
-		b.WriteString(`</nav>`)
+		b.WriteString(`<p id="__cpsbe" hidden>No matching pages.</p></div></nav>`)
 	}
 	b.WriteString(`<span id="__cpp"></span>`)
 	fmt.Fprintf(&b, `<script nonce="%s">%s</script>`, nonce, overlayJS)
 	b.WriteString(`</div>`)
 	return b.String()
 }
+
+// legend explains the seekbar. It is a details element, so it opens without
+// scripts; with them, it also closes on an outside click or escape.
+var legend = sync.OnceValue(func() string {
+	var b strings.Builder
+	b.WriteString(`<details id="__cplg"><summary class="__cpib" title="Timeline bar colors" aria-label="Timeline bar colors">` +
+		icon("help") + `</summary><div id="__cplgp"><p id="__cplgt">Timeline bar colors</p><ul>`)
+	for _, t := range []struct {
+		tier       int
+		label, how string
+	}{
+		{tierSchedule, "Schedule changed", "a schedule table was edited"},
+		{tierContent, "Content changed", "main content text was edited"},
+		{tierText, "Page text changed", "text outside the main content was edited"},
+		{tierNone, "No text change", "markup or headers only"},
+	} {
+		fmt.Fprintf(&b, `<li><i class="__cplg-t%d"></i><span><b>%s:</b> %s</span></li>`, t.tier, t.label, t.how)
+	}
+	b.WriteString(`</ul><p id="__cplgn">Bar height is logarithmic in the number of lines added and deleted. ` +
+		`Stubs are scrapes where the page was unchanged or not cached.</p></div></details>`)
+	return b.String()
+})
 
 // monthLabel is a month gridline: its text, and how many bars it has before the
 // next one (so it can be clipped instead of running into it).
@@ -1708,20 +1778,56 @@ func tierLabel(tier int) string {
 }
 
 const overlayCSS = `
-/* the scroll padding keeps a fragment jump from landing under the fixed bar */
-html{--cp-h:6rem;--cp-w:15rem;color-scheme:light dark;scroll-padding-top:calc(var(--cp-h) + .5rem)}
+/* Ink & Paper, light and dark */
+:root{
+ --background:light-dark(#F6F6F3,#121210);--card:light-dark(#FFFFFF,#1A1A18);
+ --bg-shelf:light-dark(#F1F1EC,#161614);--bg-tray:light-dark(#E7E7E0,#20201D);
+ --bg-hover:light-dark(#E5E5DD,#2F2F2B);--row-neutral:light-dark(#F7F7F3,#21211E);
+ --border:light-dark(#D8D8D0,#2E2E2A);--border-card:light-dark(#D4D4CC,#32322D);
+ --border-pill:light-dark(#DCDCD4,#353530);
+ --foreground:light-dark(#121211,#ECECE6);--muted-foreground:light-dark(#5C5C57,#A1A19A);
+ --bg-active:light-dark(#DCEAF8,#1B3552);--fg-active:light-dark(#0B4B8C,#9EC9F7);
+ --border-active:light-dark(#B2D1F0,#2E5884);
+ --primary:light-dark(#0B5CAD,#6EB0F5);--link:light-dark(#0B5CAD,#74B4F6);
+ --shadow-card:0 1px 2px light-dark(rgba(0,0,0,.05),rgba(0,0,0,.35));
+ --shadow-pop:0 8px 24px light-dark(rgba(0,0,0,.12),rgba(0,0,0,.5));
+ /* change tiers: gone, markup only, text somewhere, main content, schedule */
+ --t-gone:light-dark(#E4E4DC,#282824);--t0:light-dark(#D6D6CE,#363631);
+ --t1:light-dark(#7C7C75,#8D8D85);--t2:light-dark(#0B5CAD,#6EB0F5);--t3:light-dark(#B45309,#F5B041);
+ --t-cur-bg:light-dark(rgba(11,92,173,.17),rgba(110,176,245,.24));
+ --t-hover-bg:light-dark(rgba(18,18,17,.075),rgba(236,236,230,.09));
+ --t-gridline:light-dark(rgba(18,18,17,.16),rgba(236,236,230,.16));
+ --scroll-thumb:light-dark(rgba(18,18,17,.22),rgba(236,236,230,.22));
+ --scroll-thumb-active:light-dark(rgba(18,18,17,.4),rgba(236,236,230,.4));
+ --font-sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+ --font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+ --r-card:6px;--r-control:4px}
+/* the scroll padding keeps a fragment jump from landing under the fixed bar.
+   --cp-h is the bar's height until the script measures it: the seekbar, the
+   status row, and their borders */
+html{--cp-h:calc(6.05rem + 8px);--cp-w:15.75rem;color-scheme:light dark;
+ scroll-padding-top:calc(var(--cp-h) + .5rem)}
 body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
 #__cp{position:fixed;left:0;right:0;top:0;z-index:2147483647;
- background:light-dark(#FFFCF0,#100F0F);border-bottom:1px solid light-dark(#E6E4D9,#282726);
- font:12px/1.4 Roboto,system-ui,sans-serif;padding:0 0 .45rem;
- color:light-dark(#6F6E69,#878580);-webkit-user-select:none;user-select:none}
+ background:var(--card);border-bottom:1px solid var(--border);
+ font:12px/1.4 var(--font-sans);-webkit-font-smoothing:antialiased;
+ color:var(--muted-foreground);-webkit-user-select:none;user-select:none}
 #__cp *{box-sizing:border-box}
-#__cph{display:flex;align-items:center;gap:.6rem;margin:.35rem 0 0;padding:0 .7rem}
-#__cpmb{display:none;flex:none;cursor:pointer;font-size:17px;line-height:1;
- color:light-dark(#6F6E69,#878580)}
-#__cpmb:hover{color:light-dark(#100F0F,#FFFCF0)}
+#__cp [hidden]{display:none!important}
+#__cp .__cpi{display:block;flex:none;width:1em;height:1em;stroke-width:1.9}
+#__cph{display:flex;align-items:center;gap:.45rem;height:2.4rem;padding:0 .7rem}
+/* icon buttons: transparent at rest */
+#__cp .__cpib{display:inline-flex;align-items:center;justify-content:center;flex:none;
+ width:1.7rem;height:1.7rem;margin:0;padding:0;font:inherit;font-size:15px;line-height:1;
+ color:var(--muted-foreground);background:transparent;text-decoration:none;cursor:pointer;
+ border:1px solid transparent;border-radius:var(--r-control);
+ transition:background-color .11s,color .11s,border-color .11s}
+#__cp .__cpib:hover{background:var(--bg-hover);color:var(--foreground)}
+#__cp .__cpib:focus-visible,#__cpm:focus-visible~#__cph #__cpmb{outline:2px solid var(--primary);outline-offset:1px}
+#__cp #__cpmb{display:none}
 #__cps{flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  font-variant-numeric:tabular-nums;min-height:1.4em}
+#__cpsd{color:var(--foreground);font-weight:600}
 #__cpsc{white-space:pre}
 [data-cp-busy] #__cps{opacity:.45}
 /* a swipe far enough to seek takes the content with it, so the finger has said
@@ -1738,84 +1844,99 @@ body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
 /* the checkboxes are only state: the label and the hamburger are the ui */
 #__cpx,#__cpm{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
 #__cp label[for="__cpx"]{flex:none;cursor:pointer;white-space:nowrap;user-select:none;
- font-size:11px;color:light-dark(#205EA6,#4385BE);text-decoration:none}
-#__cp label[for="__cpx"]::after{content:"show unchanged"}
+ font-size:11.5px;font-weight:500;color:var(--link);text-decoration:none}
+#__cp label[for="__cpx"]::after{content:"Show unchanged"}
 :root[data-cp-show] #__cp label[for="__cpx"]::after,
-#__cpx:checked~#__cph label[for="__cpx"]::after{content:"hide unchanged"}
+#__cpx:checked~#__cph label[for="__cpx"]::after{content:"Hide unchanged (" attr(data-n) ")"}
 #__cp label[for="__cpx"]:hover{text-decoration:underline;text-underline-offset:2px}
-#__cpx:focus-visible~#__cph label[for="__cpx"]{outline:1px solid light-dark(#205EA6,#4385BE);
- outline-offset:2px}
-#__cp .__cpn{flex:none;color:light-dark(#6F6E69,#878580);text-decoration:none;
- font-size:15px;line-height:1}
-#__cpth{flex:none;margin:-4px 0;padding:.25em;border-radius:50%;line-height:0;
- background:none;cursor:pointer;color:light-dark(#6F6E69,#878580);
- border:1px solid light-dark(#E6E4D9,#282726)}
-#__cpth::before{font-size:13px}
-#__cpth:hover{color:light-dark(#100F0F,#FFFCF0);border-color:light-dark(#B7B5AC,#575653)}
-#__cp .__cpn:hover{color:light-dark(#100F0F,#FFFCF0)}
+#__cpx:focus-visible~#__cph label[for="__cpx"]{outline:2px solid var(--primary);outline-offset:2px}
+/* the legend: a details element, so it opens without scripts */
+#__cplg{position:relative;flex:none;margin:0;padding:0;border:0;border-radius:0}
+#__cplg>summary{list-style:none}
+#__cplg>summary::-webkit-details-marker{display:none}
+#__cplg[open]>summary{background:var(--bg-active);color:var(--fg-active);border-color:var(--border-active)}
+#__cplgp{position:absolute;top:calc(100% + 6px);right:0;width:min(17.5rem,calc(100vw - 1rem));
+ padding:.75rem .85rem;font-size:12.5px;line-height:1.45;color:var(--foreground);cursor:auto;
+ -webkit-user-select:text;user-select:text;background:var(--card);
+ border:1px solid var(--border-card);border-radius:var(--r-card);box-shadow:var(--shadow-pop)}
+#__cplgt{margin:0 0 .45rem;font-weight:600}
+#__cplg ul{display:flex;flex-direction:column;gap:.35rem;margin:0;padding:0;list-style:none;
+ font-size:12px;color:var(--muted-foreground)}
+#__cplg li{display:flex;align-items:flex-start;gap:.5rem;margin:0}
+#__cplg li i{flex:none;width:8px;height:8px;margin-top:.35em;border-radius:2px}
+#__cplg li b{color:var(--foreground);font-weight:600}
+#__cplg .__cplg-t3{background:var(--t3)}
+#__cplg .__cplg-t2{background:var(--t2)}
+#__cplg .__cplg-t1{background:var(--t1)}
+#__cplg .__cplg-t0{background:var(--t0)}
+#__cplgn{margin:.55rem 0 0;padding-top:.5rem;border-top:1px solid var(--border);
+ font-size:11.5px;color:var(--muted-foreground)}
+/* the color scheme button shows the scheme it is on */
+#__cpth .__cpi{display:none}
+#__cpth[data-theme=light] .__cpth-light,#__cpth[data-theme=dark] .__cpth-dark,
+#__cpth[data-theme=auto] .__cpth-auto{display:block}
 /* a fixed height, so the bar doesn't resize when the strip stops overflowing
    and its scrollbar goes away; the bars take whatever is left instead */
-#__cpw{height:calc(3.6rem + 6px);overflow-x:auto;overflow-y:hidden;
+#__cpw{height:calc(3.65rem + 6px);overflow-x:auto;overflow-y:hidden;
  scrollbar-width:thin;scrollbar-color:transparent transparent;
- background:light-dark(#F2F0E5,#1C1B1A);border-bottom:1px solid light-dark(#E6E4D9,#282726)}
+ background:var(--bg-shelf);border-bottom:1px solid var(--border)}
 /* the scrollbar stays out of the way until it's being used */
-#__cpw:hover,#__cpw:focus-within{scrollbar-color:light-dark(rgba(16,15,15,.22),rgba(255,252,240,.22)) transparent}
+#__cpw:hover,#__cpw:focus-within{scrollbar-color:var(--scroll-thumb) transparent}
 #__cpw::-webkit-scrollbar{height:6px}
 #__cpw::-webkit-scrollbar-track{background:transparent}
 #__cpw::-webkit-scrollbar-thumb{background:transparent;border-radius:3px}
-#__cpw:hover::-webkit-scrollbar-thumb{background:light-dark(rgba(16,15,15,.22),rgba(255,252,240,.22))}
-#__cpw::-webkit-scrollbar-thumb:active{background:light-dark(rgba(16,15,15,.4),rgba(255,252,240,.4))}
+#__cpw:hover::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
+#__cpw::-webkit-scrollbar-thumb:active{background:var(--scroll-thumb-active)}
 #__cpw.__cpw-l{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px);
  mask-image:linear-gradient(90deg,transparent 0,#000 18px)}
 #__cpw.__cpw-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent 100%);
  mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent 100%)}
 #__cpw.__cpw-l.__cpw-r{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);
  mask-image:linear-gradient(90deg,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
-#__cpt{display:flex;align-items:flex-end;gap:0;height:100%;padding:14px 0 2px;
+#__cpt{display:flex;align-items:flex-end;gap:0;height:100%;padding:15px 0 3px;
  width:max-content;min-width:100%}
 #__cpw{--bw:5px}
 #__cp .__cpb{position:relative;flex:1 0 var(--bw);display:flex;align-items:flex-end;justify-content:center;
  height:100%;text-decoration:none;background:transparent;
  -webkit-user-drag:none;-webkit-touch-callout:none}
 /* month gridline, labelled at its top left */
-#__cp .__cpb b{position:absolute;left:0;top:-14px;bottom:0;padding-left:3px;pointer-events:none;
- border-left:1px solid light-dark(rgba(16,15,15,.18),rgba(255,252,240,.18));
- font:400 10px/14px Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;
- color:light-dark(#6F6E69,#878580);white-space:nowrap;overflow:hidden;
- width:max(3em,calc(var(--bw)*var(--s,1) - 2px));
- -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 9px),transparent);
- mask-image:linear-gradient(90deg,#000 calc(100% - 9px),transparent)}
-#__cp .__cpb i{display:block;width:100%;margin:0 .5px;min-height:2px;border-radius:1px;
- background:light-dark(#E6E4D9,#282726)}
-/* change tiers: markup only, text somewhere, main content, schedule */
-#__cp .__cpb-t0 i{background:light-dark(#DAD8CE,#343331)}
-#__cp .__cpb-t1 i{background:light-dark(#878580,#6F6E69)}
-#__cp .__cpb-t2 i{background:light-dark(#587FA6,#4F7593)}
-#__cp .__cpb-t3 i{background:light-dark(#B0763F,#9C6B3D)}
-#__cp .__cpb:hover{background:light-dark(rgba(16,15,15,.08),rgba(255,252,240,.1))}
-#__cp .__cpb-cur{background:light-dark(rgba(88,127,166,.2),rgba(79,117,147,.28))}
-#__cp .__cpb:focus-visible{outline:1px solid light-dark(#205EA6,#4385BE);outline-offset:-1px}
+#__cp .__cpb b{position:absolute;left:0;top:-15px;bottom:0;padding-left:3px;pointer-events:none;
+ border-left:1px solid var(--t-gridline);
+ font:500 10px/14px var(--font-sans);font-variant-numeric:tabular-nums;
+ color:var(--muted-foreground);white-space:nowrap;overflow:hidden;
+ width:max(3.2em,calc(var(--bw)*var(--s,1) - 2px));
+ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 8px),transparent);
+ mask-image:linear-gradient(90deg,#000 calc(100% - 8px),transparent)}
+#__cp .__cpb i{display:block;width:100%;margin:0 .5px;min-height:2px;border-radius:1.5px 1.5px 0 0;
+ background:var(--t-gone)}
+#__cp .__cpb-t0 i{background:var(--t0)}
+#__cp .__cpb-t1 i{background:var(--t1)}
+#__cp .__cpb-t2 i{background:var(--t2)}
+#__cp .__cpb-t3 i{background:var(--t3)}
+#__cp .__cpb:hover{background:var(--t-hover-bg)}
+#__cp .__cpb-cur{background:var(--t-cur-bg)}
+#__cp .__cpb-cur::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;
+ background:var(--primary)}
+#__cp .__cpb:focus-visible{outline:1px solid var(--primary);outline-offset:-1px}
 /* the scraped url, above the page content */
-#__cpu{position:relative;display:flex;align-items:baseline;gap:1.2rem;margin:0 0 .8rem;
- padding:.35rem 1rem;
- font:11px/1.6 Roboto,system-ui,sans-serif;
- color:light-dark(#878580,#6F6E69);
- border-bottom:1px solid light-dark(#E6E4D9,#282726)}
+#__cpu{position:relative;display:flex;align-items:center;gap:.75rem;margin:0 0 .9rem;
+ padding:.42rem 1rem;font:12px/1.5 var(--font-sans);color:var(--muted-foreground);
+ background:var(--bg-shelf);border-bottom:1px solid var(--border)}
 #__cpu>a{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
- color:inherit;text-decoration:none}
-#__cpu>a:hover{color:light-dark(#100F0F,#FFFCF0);text-decoration:underline;
- text-underline-offset:2px}
-#__cpua{flex:none;display:flex;gap:1rem}
-#__cpua a,#__cpua label{color:light-dark(#205EA6,#4385BE);text-decoration:none;
+ font:11.5px/1.5 var(--font-mono);color:inherit;text-decoration:none}
+#__cpu>a:hover{color:var(--foreground);text-decoration:underline;text-underline-offset:2px}
+#__cpua{flex:none;display:flex;align-items:baseline;gap:.7rem}
+#__cpus{font-size:11.2px;font-variant-numeric:tabular-nums}
+#__cpua a,#__cpua label{color:var(--link);font-weight:500;text-decoration:none;
  cursor:pointer;white-space:nowrap}
 #__cpua a:hover,#__cpua label:hover{text-decoration:underline;text-underline-offset:2px}
-#__cpua label::after{content:"headers"}
-#__cpz:checked~#__cpu #__cpua label::after{content:"hide headers"}
+#__cpua label::after{content:"Headers"}
+#__cpz:checked~#__cpu #__cpua label::after{content:"Hide headers"}
 #__cpz{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
-#__cpzh{display:none;margin:-.8rem 0 .8rem;padding:.6rem 1rem;overflow-x:auto;white-space:pre;
- font:11px/1.5 Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;
- color:light-dark(#6F6E69,#878580);background:light-dark(#F2F0E5,#1C1B1A);
- border-bottom:1px solid light-dark(#E6E4D9,#282726)}
+#__cpz:focus-visible~#__cpu #__cpua label{outline:2px solid var(--primary);outline-offset:2px}
+#__cpzh{display:none;margin:-.9rem 0 .9rem;padding:.65rem 1rem;overflow-x:auto;white-space:pre;
+ font:11.5px/1.5 var(--font-mono);color:var(--muted-foreground);background:var(--row-neutral);
+ border:0;border-bottom:1px solid var(--border);border-radius:0}
 #__cpz:checked~#__cpzh{display:block}
 
 /* client-side navigation is fast, but not always instant: an indeterminate
@@ -1826,22 +1947,41 @@ body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
 /* the animation only runs while busy, so it always starts from the left, and
    its delay matches the fade so it appears at the left edge */
 #__cpp::before{content:"";position:absolute;top:0;bottom:0;left:-30%;width:30%;
- background:light-dark(#587FA6,#4F7593)}
+ background:var(--primary)}
 [data-cp-busy] #__cpp::before{animation:__cpslide 1.1s ease-in-out .15s infinite}
 @keyframes __cpslide{from{left:-30%}to{left:100%}}
 @media (prefers-reduced-motion:reduce){#__cpp::before{animation:none;left:0;width:100%;opacity:.6}}
 
+/* filter boxes (the page list, the index) */
+.__cx-search{position:relative;align-items:center}
+.__cx-search:not([hidden]){display:flex}
+.__cx-search .__cpi{position:absolute;left:.5rem;font-size:13px;color:var(--muted-foreground);pointer-events:none}
+.__cx-search input{width:100%;margin:0;padding:.3rem .5rem .3rem 1.7rem;
+ font:12.5px/1.4 var(--font-sans);color:var(--foreground);background:var(--card);
+ border:1px solid var(--border-pill);border-radius:var(--r-control);outline:none;
+ -webkit-user-select:text;user-select:text}
+.__cx-search input::placeholder{color:var(--muted-foreground);opacity:1}
+.__cx-search input:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--bg-active)}
+
 /* page list */
 #__cpsb{position:fixed;left:0;top:var(--cp-h);bottom:0;width:var(--cp-w);z-index:2147483646;
  -webkit-user-select:none;user-select:none;
- overflow-y:auto;overscroll-behavior:contain;padding:.3rem 0;
- background:light-dark(#FFFCF0,#100F0F);border-right:1px solid light-dark(#E6E4D9,#282726)}
-#__cpsb a{display:block;padding:.3rem .6rem;text-decoration:none;
- color:light-dark(#100F0F,#CECDC3);border-left:2px solid transparent;
+ overflow-y:auto;overscroll-behavior:contain;padding:0 0 .3rem;font-size:12.5px;line-height:1.35;
+ background:var(--card);border-right:1px solid var(--border)}
+#__cpsbh{position:sticky;top:0;z-index:1;display:flex;flex-direction:column;gap:.45rem;
+ margin:0 0 .3rem;padding:.55rem .6rem;background:var(--bg-shelf);border-bottom:1px solid var(--border)}
+#__cpsbh p{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin:0;
+ font-size:11.5px;color:var(--muted-foreground)}
+#__cpsbh b{color:var(--foreground);font-weight:600}
+#__cpsbh a{color:var(--link);font-weight:500;text-decoration:none;white-space:nowrap}
+#__cpsbh a:hover{text-decoration:underline;text-underline-offset:2px}
+#__cpsbl a{display:block;padding:.32rem .7rem;text-decoration:none;
+ color:var(--foreground);border-left:2px solid transparent;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#__cpsb a:hover{background:light-dark(#F2F0E5,#1C1B1A)}
-#__cpsb a.__cpsb-cur{border-left-color:light-dark(#205EA6,#4385BE);
- background:light-dark(rgba(32,94,166,.1),rgba(67,133,190,.14))}
+#__cpsbl a:hover{background:var(--bg-hover)}
+#__cpsbl a.__cpsb-cur{border-left-color:var(--primary);background:var(--bg-active);
+ color:var(--fg-active);font-weight:600}
+#__cpsbe{margin:0;padding:.9rem .75rem;color:var(--muted-foreground)}
 
 /* hiding the versions with no visible change leaves room for wider bars; the
    current version always stays */
@@ -1852,14 +1992,16 @@ body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
 #__cpw .__cpb b.__cpm2:not(.__cpm1){display:none}
 :root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb b.__cpm1:not(.__cpm2){display:none}
 :root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb b.__cpm2{display:block}
-:root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb b{width:max(3em,calc(var(--bw)*var(--sf,1) - 2px))}
+:root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb b{width:max(3.2em,calc(var(--bw)*var(--sf,1) - 2px))}
 #__cp .__cpb u{display:none}
 /* the day goes in a band under the bars, like the month labels above them */
 :root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw #__cpt{padding-bottom:14px}
 :root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb u{display:block;position:absolute;left:0;right:0;bottom:-14px;
  text-align:center;text-decoration:none;pointer-events:none;
- font:400 10px/14px Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;
- color:light-dark(#6F6E69,#878580)}
+ font:400 10px/14px var(--font-sans);font-variant-numeric:tabular-nums;
+ color:var(--muted-foreground)}
+:root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb-cur u{color:var(--fg-active);font-weight:600}
+:root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw .__cpb-cur::after{bottom:-14px}
 /* printing gets the page, not the viewer: no chrome, no dark theme, and no
    scroll containers to clip the wide tables */
 @media print{
@@ -1872,75 +2014,142 @@ body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
 
 /* touch needs a bigger target, so scroll sooner */
 @media (pointer:coarse),(max-width:640px){
+ html{--cp-h:calc(6.25rem + 8px)}
  #__cpw{--bw:10px}
  :root:not([data-cp-show]) #__cpx:not(:checked)~#__cpw{--bw:24px}
  /* bigger targets, and no room for what changed */
- #__cpsc{display:none}
- #__cp .__cpn,#__cpmb{display:inline-flex;align-items:center;justify-content:center;
-  min-width:34px;min-height:34px;margin:-6px 0;font-size:20px}
- #__cp label[for="__cpx"]{font-size:13px;padding:.25rem 0}
+ #__cpsc,#__cpus{display:none}
+ #__cph{height:2.6rem;gap:.3rem;padding:0 .45rem}
+ #__cp .__cpib{width:1.95rem;height:1.95rem;font-size:16px}
+ #__cp label[for="__cpx"]{font-size:12.5px;padding:.25rem 0}
+ /* smaller text makes ios zoom in on focus */
+ .__cx-search input{font-size:16px}
  /* the page list becomes a drawer behind the hamburger */
  body{padding-left:0}
- #__cpmb{display:inline-flex}
- #__cpsb{width:min(20rem,85vw);transform:translateX(-100%);transition:transform .15s ease}
- #__cpm:checked~#__cpsb{transform:none;box-shadow:0 0 0 100vmax light-dark(rgba(16,15,15,.3),rgba(16,15,15,.6))}
+ #__cp #__cpmb{display:inline-flex}
+ #__cpsb{width:min(19.5rem,85vw);transform:translateX(-100%);transition:transform .15s ease}
+ #__cpm:checked~#__cpsb{transform:none;box-shadow:0 0 0 100vmax rgba(16,15,15,.42)}
 }
 `
 
 const readerCSS = `
-html{color-scheme:light dark;background:light-dark(#FFFCF0,#100F0F)}
-body{margin:0;background:light-dark(#FFFCF0,#100F0F);
- color:light-dark(#100F0F,#CECDC3);
- font:14.5px/1.6 Roboto,system-ui,sans-serif}
+html{color-scheme:light dark;background:var(--background)}
+body{margin:0;background:var(--background);color:var(--foreground);
+ font:14.4px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}
 #ottux-header,#ottux-footer,#ottux-topbutton,#ottca-chatbot,#popupSurveyModal,
 #toolbar-administration,.breadcrumb,.skip-link,.sr-only,.visually-hidden,
 [role=banner],[role=contentinfo],[role=dialog],[role=navigation],nav:not(#__cpsb),noscript,
-iframe,script,style,link,svg,form.antibot{display:none!important}
+iframe,script,style,link,svg:not(.__cpi),form.antibot{display:none!important}
 #block-placesearchfacetsblock,.views-exposed-form{display:none!important}
-#main-content,#content,main,.node__content{max-width:none;margin:0;padding:0 1rem}
+#main-content,#content,main,.node__content{max-width:64rem;margin:0;padding:0 1.25rem 2.5rem}
+:is(#main-content,main) :is(#content,.node__content){max-width:none;padding:0}
 /* the city's multi-column blocks, which its own css would have laid out */
-.grid-divider.toc-selectors.layout{display:grid;gap:.4rem 2rem;margin:1em 0;
- grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+.grid-divider.toc-selectors.layout{display:grid;gap:.5rem 2rem;margin:.85em 0;
+ grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))}
 .grid-divider.toc-selectors.layout>.layout__region{min-width:0}
-h1,h2,h3,h4{line-height:1.25;margin:1.4em 0 .4em;font-weight:600}
-h1{font-size:1.7rem}h2{font-size:1.3rem}h3{font-size:1.1rem}h4{font-size:1rem}
+h1,h2,h3,h4{line-height:1.25;margin:1.35em 0 .4em;font-weight:700;letter-spacing:-.015em}
+h1{font-size:1.55rem}h2{font-size:1.15rem}h3{font-size:.98rem}h4{font-size:.9rem}
+h1.page-title{margin-top:.2em}
 p,li{margin:.4em 0}
-a{color:light-dark(#205EA6,#4385BE)}
-hr{border:0;border-top:1px solid light-dark(#E6E4D9,#282726);margin:1.5em 0}
+ul,ol{padding-left:1.35rem}
+a{color:var(--link);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:2px}
+hr{border:0;border-top:1px solid var(--border);margin:1.35em 0}
+pre,code,kbd,samp{font-family:var(--font-mono);font-size:.9em}
 /* images never load (the csp blocks them), so mark out where they were */
 img{max-width:100%;height:auto;min-width:2.5rem;min-height:2.5rem;object-fit:contain;
- font-size:11px;color:light-dark(#B7B5AC,#575653);
- border:1px solid light-dark(#E6E4D9,#282726);border-radius:2px;
- background:repeating-linear-gradient(45deg,transparent 0 5px,
-  light-dark(rgba(16,15,15,.05),rgba(255,252,240,.06)) 5px 10px)}
-table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.9em}
-th,td{border:1px solid light-dark(#E6E4D9,#282726);padding:.3rem .5rem;text-align:left;vertical-align:top}
-th{background:light-dark(#F2F0E5,#1C1B1A);font-weight:600}
-caption{text-align:left;font-weight:600;padding:.4em 0}
+ font-size:11px;color:var(--muted-foreground);border:1px solid var(--border);border-radius:3px;
+ background:repeating-linear-gradient(45deg,transparent 0 5px,var(--row-neutral) 5px 10px)}
+table{border-collapse:collapse;width:100%;margin:.75em 0;font-size:.8125rem}
+th,td{border:1px solid var(--border);padding:.36rem .55rem;text-align:left;vertical-align:top}
+th{background:var(--bg-shelf);font-weight:600}
+caption{text-align:left;font-weight:600;padding:.35em 0}
 /* wide schedule tables scroll instead of squeezing */
 .table-responsive{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
 .table-responsive>table{min-width:34rem}
-details{border:1px solid light-dark(#E6E4D9,#282726);border-radius:3px;
+details{border:1px solid var(--border);border-radius:var(--r-control);
  padding:.5rem .8rem;margin:.6em 0}
 /* accordion toggles: dead without scripts, so make them read as section headers
    rather than platform buttons, with their section attached underneath */
 [data-toggle="collapse"]{display:block;width:100%;box-sizing:border-box;margin:0;
- padding:.4rem .7rem;text-align:left;cursor:default;font:inherit;font-weight:600;
- color:light-dark(#100F0F,#CECDC3);background:light-dark(#F2F0E5,#1C1B1A);
- border:1px solid light-dark(#E6E4D9,#282726);border-radius:3px 3px 0 0}
-h1.no-toc,h2.no-toc,h3.no-toc,h4.no-toc{margin:1.4em 0 0}
-.collapse-wrapper{border:1px solid light-dark(#E6E4D9,#282726);border-top:0;
- border-radius:0 0 3px 3px;padding:.6rem .8rem;margin:0 0 1em}
+ padding:.48rem .8rem;text-align:left;cursor:default;font:inherit;font-size:.92rem;font-weight:600;
+ color:var(--foreground);background:var(--bg-shelf);
+ border:1px solid var(--border);border-radius:var(--r-card) var(--r-card) 0 0}
+h1.no-toc,h2.no-toc,h3.no-toc,h4.no-toc{margin:1.35em 0 0}
+.collapse-wrapper{border:1px solid var(--border);border-top:0;background:var(--card);
+ border-radius:0 0 var(--r-card) var(--r-card);padding:.65rem .85rem;margin:0 0 .95em}
 /* the referenced article repeats the section title the toggle already shows */
 .collapse-wrapper .field--name-title{display:none}
+`
+
+// pageCSS styles the pages generated here rather than archived: the cache index
+// and the error page.
+const pageCSS = `
+.__cx{box-sizing:border-box;max-width:64rem;margin:0 auto;padding:1.25rem 1.25rem 3rem;
+ font:14px/1.5 var(--font-sans);color:var(--foreground);overflow-wrap:anywhere}
+.__cx *{box-sizing:border-box}
+.__cx [hidden]{display:none!important}
+.__cx a{color:var(--link)}
+.__cx h1{margin:0;font-size:1.45rem;line-height:1.25;font-weight:700;letter-spacing:-.02em;
+ color:var(--foreground)}
+.__cx-mono{font-family:var(--font-mono);font-size:.92em}
+.__cx-btn{display:inline-flex;align-items:center;padding:.35rem .8rem;font-size:13px;font-weight:500;
+ color:var(--link);background:var(--card);text-decoration:none;
+ border:1px solid var(--border-pill);border-radius:var(--r-control)}
+.__cx .__cx-btn:hover{background:var(--bg-hover);text-decoration:none}
+/* index: the tabs are radio buttons ahead of everything they affect */
+#__ci>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.__ci-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
+ gap:.75rem;margin:0 0 1rem}
+.__ci-head p{margin:.25rem 0 0;font-size:13px;color:var(--muted-foreground)}
+.__ci-head strong{color:var(--foreground);font-weight:600}
+.__ci-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.__ci-tools .__cx-search{width:14rem}
+.__ci-tabs{display:inline-flex;gap:2px;padding:2px;background:var(--bg-tray);border-radius:var(--r-control)}
+.__ci-tabs label{padding:.2rem .55rem;border-radius:3px;font-size:11.5px;font-weight:500;
+ color:var(--muted-foreground);cursor:pointer;white-space:nowrap;-webkit-user-select:none;user-select:none}
+.__ci-tabs label:hover{color:var(--foreground)}
+#__cit-h:checked~.__ci-head label[for=__cit-h],#__cit-o:checked~.__ci-head label[for=__cit-o],
+#__cit-a:checked~.__ci-head label[for=__cit-a]{background:var(--card);color:var(--foreground);
+ font-weight:600;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+#__cit-h:focus-visible~.__ci-head label[for=__cit-h],#__cit-o:focus-visible~.__ci-head label[for=__cit-o],
+#__cit-a:focus-visible~.__ci-head label[for=__cit-a]{outline:2px solid var(--primary);outline-offset:1px}
+#__cit-h:checked~.__ci-list .__ci-o,#__cit-o:checked~.__ci-list .__ci-h{display:none}
+.__ci-list{overflow:hidden;background:var(--card);border:1px solid var(--border-card);
+ border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+/* each row draws its top border over the one above, so the first one shown
+   (whichever that is) has its border clipped away */
+#__ci .__ci-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+ gap:.15rem 1rem;margin-top:-1px;padding:.5rem .85rem;font-size:13px;color:var(--foreground);
+ text-decoration:none;border-top:1px solid var(--border)}
+#__ci .__ci-row:hover{background:var(--row-neutral)}
+#__ci .__ci-row:hover .__ci-t{text-decoration:underline;text-underline-offset:2px}
+.__ci-t{font-weight:500;color:var(--link)}
+.__ci-p{min-width:0;font:11.5px/1.5 var(--font-mono);color:var(--muted-foreground)}
+.__ci-p:first-child{color:var(--link)}
+.__ci-none{margin:0;padding:1.25rem;font-size:13px;color:var(--muted-foreground)}
+@media (max-width:640px){
+ .__ci-tools,.__ci-tools .__cx-search{width:100%}
+}
+/* error page */
+#__ce{max-width:36rem;margin:3rem auto;padding:1.4rem 1.5rem;text-align:center;
+ background:var(--card);border:1px solid var(--border-card);border-radius:var(--r-card);
+ box-shadow:var(--shadow-card)}
+#__ce h1{font-size:1.25rem}
+#__ce .__ce-msg{margin:.5rem 0 0;font-size:13px;color:var(--muted-foreground)}
+#__ce .__ce-sub{margin:1.1rem 0 .3rem;font-size:13px;color:var(--muted-foreground);text-align:left}
+#__ce .__ce-list{margin:0;padding-left:1.2rem;text-align:left;font:12px/1.6 var(--font-mono)}
+#__ce .__ce-more{color:var(--muted-foreground)}
+#__ce .__ce-act{margin:1.25rem 0 0}
+@media (max-width:640px){#__ce{margin:1.5rem 1rem}}
 `
 
 // themeJS applies the saved color scheme in the head, before anything paints.
 const themeJS = `
 try{
+ // follows the os unless light or dark was picked
  const t=localStorage.getItem('theme')
  if(t==='light'||t==='dark')document.documentElement.style.colorScheme=t
- else if(t==='auto')document.documentElement.style.colorScheme='light dark'
  // the seekbar hides the unchanged versions unless this says otherwise; it is
  // in localstorage rather than a cookie so every response is the same bytes
  if(localStorage.getItem('unchanged')==='show')document.documentElement.dataset.cpShow='1'
@@ -1985,12 +2194,17 @@ const overlayJS = `
   }catch(e){}
   return 'auto'
  }
+ // the same cycle and labels as the website's navbar toggle
+ const themeNext={light:'dark',dark:'auto',auto:'light'}
+ const themeName={light:'Day',dark:'Night',auto:'Auto'}
  const applyTheme=t=>{
   document.documentElement.style.colorScheme=t==='auto'?'light dark':t
   const el=q('#__cpth')
   if(el){
+   const label='Color scheme: '+themeName[t]+' (switch to '+themeName[themeNext[t]]+')'
    el.dataset.theme=t
-   el.setAttribute('aria-label','Color scheme: '+t)
+   el.setAttribute('aria-label',label)
+   el.title=label
   }
  }
  const label=t=>['no text change','page text changed','content changed','schedule changed'][t]||''
@@ -2014,6 +2228,8 @@ const overlayJS = `
  // is still running: the element it scrolls is gone, and its pointerleave
  // never fires
  let vel=0,raf=0
+ // the page list filter, kept across client-side navigation like its scroll
+ let sbq=''
 
  // bind wires up the overlay; it runs again after each client-side navigation,
  // since the whole body (overlay included) is swapped out
@@ -2068,11 +2284,10 @@ const overlayJS = `
    wrap.addEventListener('pointerleave',()=>{vel=0})
   }
 
-  // modelled on the website's navbar toggle: light -> dark -> follow the os
   const theme=q('#__cpth')
   if(theme){
    theme.addEventListener('click',()=>{
-    const next=({auto:'light',light:'dark',dark:'auto'})[savedTheme()]
+    const next=themeNext[savedTheme()]
     try{localStorage.setItem('theme',next)}catch(e){}
     applyTheme(next)
    })
@@ -2090,6 +2305,51 @@ const overlayJS = `
     if(cur)cur.scrollIntoView({block:'nearest',inline:'center'})
     fade()
    })
+  }
+
+  // the page list filter; without it, the list is all there is
+  const sf=q('#__cpsf'), sbl=q('#__cpsbl')
+  const sfi=sf&&sf.querySelector('input')
+  if(sfi&&sbl){
+   const none=q('#__cpsbe'), links=[...sbl.querySelectorAll('a')]
+   const apply=()=>{
+    sbq=sfi.value
+    const t=sbq.trim().toLowerCase()
+    let n=0
+    for(const a of links){
+     const hit=!t||a.textContent.toLowerCase().includes(t)||a.title.toLowerCase().includes(t)
+     a.hidden=!hit
+     if(hit)n++
+    }
+    if(none)none.hidden=n>0
+   }
+   sfi.value=sbq
+   sfi.addEventListener('input',apply)
+   sf.hidden=false
+   if(sbq)apply()
+  }
+
+  // the cache index filter, within whichever tab is selected (the tabs
+  // themselves are radio buttons and css)
+  const ci=document.getElementById('__ci'), cif=ci&&ci.querySelector('#__cif')
+  const cii=cif&&cif.querySelector('input')
+  if(cii){
+   const none=ci.querySelector('.__ci-none'), rows=[...ci.querySelectorAll('.__ci-row')]
+   const apply=()=>{
+    const t=cii.value.trim().toLowerCase()
+    const tab=ci.querySelector('#__cit-o:checked')?'__ci-o':ci.querySelector('#__cit-h:checked')?'__ci-h':''
+    let n=0
+    for(const r of rows){
+     const hit=!t||r.textContent.toLowerCase().includes(t)
+     r.hidden=!hit
+     if(hit&&(!tab||r.classList.contains(tab)))n++
+    }
+    if(none)none.hidden=n>0
+   }
+   cii.addEventListener('input',apply)
+   ci.addEventListener('change',e=>{if(e.target!==cii)apply()})
+   cif.hidden=false
+   apply()
   }
  }
 
@@ -2222,6 +2482,11 @@ const overlayJS = `
   e.preventDefault()
   go(url.href)
  })
+ // the legend opens and closes by itself; this closes it from outside too
+ addEventListener('click',e=>{
+  const lg=q('#__cplg')
+  if(lg&&lg.open&&e.target instanceof Element&&!lg.contains(e.target))lg.open=false
+ })
  // the drawer's scrim is only a shadow, so closing it needs a hand. the
  // hamburger is a label, and the click it forwards to its checkbox bubbles up
  // here too, from a target outside the drawer: ignoring it is what stops
@@ -2233,8 +2498,12 @@ const overlayJS = `
   menu.checked=false
  })
  addEventListener('keydown',e=>{
-  const menu=q('#__cpm')
-  if(e.key==='Escape'&&menu&&menu.checked)menu.checked=false
+  if(e.key!=='Escape')return
+  const menu=q('#__cpm'), lg=q('#__cplg')
+  if(lg&&lg.open){
+   lg.open=false
+   lg.querySelector('summary')?.focus()
+  }else if(menu&&menu.checked)menu.checked=false
  })
 
  // swiping sideways seeks, the same way the arrows do: left for newer, the way

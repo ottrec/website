@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"github.com/ottrec/website/internal/asset"
 	"github.com/ottrec/website/static"
+	"strconv"
 )
 
 // schedulesCats renders the category tabs (All + each schedule category),
@@ -55,26 +56,31 @@ templ WebsiteSchedulesPage(params WebsiteSchedulesParams) {
 		Updated:   params.Data.Index().Updated(),
 		CSS:       css,
 	}) {
-		<nav class="schedules-catnav">
+		<nav class="schedules-catnav" aria-label="Activity categories">
 			@schedulesCats(params.Active, params.List)
 			if params.Single {
 				@schedulesView(params)
 			}
 		</nav>
-		<main>
+		<main class="page schedules-main">
 			<div class="schedules-layout">
 				if len(params.TOC) > 0 && params.QueryError == "" && !params.Single {
-					<button type="button" class="schedules-toc-toggle" aria-controls="schedules-toc" aria-expanded="false" hidden>Contents</button>
+					<button type="button" class="schedules-toc-toggle" aria-controls="schedules-toc" aria-expanded="false" hidden>
+						@svgIcon("list")
+						Contents
+					</button>
 					<aside class="schedules-toc" id="schedules-toc">
 						<nav aria-label="Facilities">
 							<div class="schedules-toc-head">
 								<span>Contents</span>
-								<button type="button" class="schedules-toc-close" aria-label="Close contents">&times;</button>
+								<button type="button" class="btn btn-icon schedules-toc-close" aria-label="Close contents">
+									@svgIcon("close")
+								</button>
 							</div>
 							<ul>
 								for _, f := range params.TOC {
 									<li>
-										<a class="msym" href={ templ.URL("#" + f.Slug) } data-fac-starred={ f.Slug }>{ f.Name }</a>
+										<a class="star-marker" href={ templ.URL("#" + f.Slug) } data-fac-starred={ f.Slug }>{ f.Name }</a>
 										if len(f.Groups) > 0 {
 											<ul>
 												for _, g := range f.Groups {
@@ -90,13 +96,32 @@ templ WebsiteSchedulesPage(params WebsiteSchedulesParams) {
 				}
 				<div class="schedules-content">
 					if !params.Single {
-						<header class="page-header schedules-header">
-							<h1>{ params.Title }</h1>
-							if params.Description != "" {
-								<p>{ params.Description }</p>
-							}
+						<header class="schedules-header">
+							<div class="schedules-header-top">
+								<div class="schedules-title">
+									<h1>{ params.Title }</h1>
+									if params.Description != "" {
+										<p>{ params.Description }</p>
+									}
+								</div>
+								<div class="schedules-header-meta">
+									if params.QueryError == "" {
+										<span class="schedules-count">
+											if len(params.TOC) == 1 {
+												1 facility
+											} else {
+												{ strconv.Itoa(len(params.TOC)) } facilities
+											}
+										</span>
+									}
+									@schedulesView(params)
+								</div>
+							</div>
 							if cat, ok := ScheduleCategoryBySlug(params.Active); ok {
-								<a class="schedules-today-cta msym" href={ templ.URL(scheduleTodayHref(cat)) }>See this week's { cat.Name } sessions hour by hour</a>
+								<a class="schedules-today-cta" href={ templ.URL(scheduleTodayHref(cat)) }>
+									See this week's { cat.Name } sessions hour by hour
+									@svgIcon("arrow-right")
+								</a>
 							}
 							if len(params.CategoryTerms) > 0 {
 								<p class="schedules-note">
@@ -113,59 +138,71 @@ templ WebsiteSchedulesPage(params WebsiteSchedulesParams) {
 							}
 							if params.Search {
 								if params.Advanced {
-									@ottrecqlSearchForm("/schedules", `activity("lane sw") and schdate(today) and time(today @ now)`, params.Query, schedulesNavHref("/schedules", params.List), "Simple search") {
-										if params.List {
-											<input type="hidden" name="mode" value="list"/>
+									<div class="schedules-advanced">
+										<div class="schedules-advanced-head">
+											<span>Advanced search (ottrecql)</span>
+											<a href={ templ.URL(schedulesNavHref("/schedules", params.List)) }>Simple search</a>
+										</div>
+										@ottrecqlSearchForm("/schedules", `activity("lane sw") and schdate(today) and time(today @ now)`, params.Query, schedulesNavHref("/schedules", params.List), "Simple search") {
+											if params.List {
+												<input type="hidden" name="mode" value="list"/>
+											}
 										}
-									}
-									@schedulesQueryHelp()
-									<a class="schedules-tip msym" href={ templ.URL(advancedCrossHref("/today", params.Query)) }>
-										To view matching sessions for this week in chronological order, see the <span>upcoming sessions</span> page.
-									</a>
+										@schedulesQueryHelp()
+										<a class="schedules-tip" href={ templ.URL(advancedCrossHref("/today", params.Query)) }>
+											@svgIcon("info")
+											<span>To view matching sessions for this week in chronological order, see the <span class="schedules-tip-link">upcoming sessions</span> page.</span>
+										</a>
+									</div>
 								} else {
 									<form class="search-form schedules-search" action="/schedules" method="get">
 										if params.List {
 											<input type="hidden" name="mode" value="list"/>
 										}
-										<input type="search" name="q" value={ params.Query } placeholder="Search by activity or facility name" aria-label="Search by activity or facility name"/>
-										<button type="submit">Search</button>
+										<label class="search-field">
+											@svgIcon("search")
+											<input class="input" type="search" name="q" value={ params.Query } placeholder="Search by activity or facility name…" aria-label="Search by activity or facility name"/>
+										</label>
+										<button type="submit" class="btn">Search</button>
 										<a class="search-mode" href={ templ.URL(schedulesAdvancedHref(params.Query, params.List)) }>Advanced search</a>
 									</form>
 									if params.CategoryTip != nil {
-										<a class="schedules-tip msym" href={ templ.URL("/schedules/" + params.CategoryTip.Slug) }>
-											See the <span>{ params.CategoryTip.Name } activity page</span>
-											{ "for" } an overview of locations, this week's sessions, and cancellations.
+										<a class="schedules-tip" href={ templ.URL("/schedules/" + params.CategoryTip.Slug) }>
+											@svgIcon("info")
+											<span>
+												See the <span class="schedules-tip-link">{ params.CategoryTip.Name } activity page</span>
+												{ "for" } an overview of locations, this week's sessions, and cancellations.
+											</span>
 										</a>
 									}
 									if params.OttrecqlTip {
-										<a class="schedules-tip msym" href={ templ.URL(schedulesOttrecqlRunHref(params.Query, params.List)) }>
-											This looks like an advanced query. <span>Click here to use advanced search</span>.
+										<a class="schedules-tip" href={ templ.URL(schedulesOttrecqlRunHref(params.Query, params.List)) }>
+											@svgIcon("info")
+											<span>This looks like an advanced query. <span class="schedules-tip-link">Click here to use advanced search</span>.</span>
 										</a>
 									}
 									if params.OperatorTip {
-										<a class="schedules-tip msym" href={ templ.URL(schedulesOperatorHref(params.Query, params.List)) }>
-											Operators (and, or, not) aren't supported in the simple search. <span>Try the advanced search</span>.
+										<a class="schedules-tip" href={ templ.URL(schedulesOperatorHref(params.Query, params.List)) }>
+											@svgIcon("info")
+											<span>Operators (and, or, not) aren't supported in the simple search. <span class="schedules-tip-link">Try the advanced search</span>.</span>
 										</a>
 									}
 									if params.RegionTip != "" {
-										<a class="schedules-tip msym" href="/map">
-											Looking for facilities near { params.RegionTip }? The <span>map</span> shows every facility by location.
+										<a class="schedules-tip" href="/map">
+											@svgIcon("info")
+											<span>Looking for facilities near { params.RegionTip }? The <span class="schedules-tip-link">map</span> shows every facility by location.</span>
 										</a>
 									}
 								}
 							}
-							if params.Active == "all" && params.Query == "" && !params.Advanced && !params.List {
-								<p class="schedules-about">Every City of Ottawa recreation facility's drop-in schedules on one page, instead of clicking through each facility's own page. Search by activity or facility name above, or build a <a href="/schedules?advanced=1">custom query</a>. Automatically validated and updated daily.</p>
-							}
 							//@TempWarning(false)
-							@schedulesView(params)
 						</header>
 					}
 					if params.QueryError != "" {
-						<p class="query-error">{ params.QueryError }</p>
+						<p class="query-error schedules-query-error">{ params.QueryError }</p>
 					} else if len(params.TOC) == 0 {
 						if params.Search && params.Query != "" {
-							<div class="schedules-notfound">
+							<div class="card card-body schedules-notfound">
 								<h2>Nothing found</h2>
 								<p>No schedules match <q>{ params.Query }</q>. Try a shorter or more general term, or browse another way:</p>
 								<ul>
@@ -179,9 +216,9 @@ templ WebsiteSchedulesPage(params WebsiteSchedulesParams) {
 						}
 					} else {
 						for _, f := range params.TOC {
-							<section class="schedules-facility" id={ f.Slug }>
+							<section class="card schedules-facility" id={ f.Slug }>
 								if params.Single {
-									@WebsiteFacilityArticle(f.Ref, WebsiteFacilityArticleOptions{Anchors: f.Slug, HeaderLinks: true, List: params.List, Star: f.Slug, Region: true})
+									@WebsiteFacilityArticle(f.Ref, WebsiteFacilityArticleOptions{Anchors: f.Slug, HeaderLinks: true, List: params.List, Star: f.Slug, Region: true, Single: true})
 								} else {
 									@WebsiteFacilityArticle(f.Ref, WebsiteFacilityArticleOptions{Anchors: f.Slug, Link: schedulesNavHref("/schedules/facility/"+f.Slug, params.List), HeaderLinks: true, List: params.List, Star: f.Slug, Region: true})
 								}
@@ -210,9 +247,9 @@ templ ottrecqlSearchForm(action, placeholder, query, simpleHref, simpleLabel str
 	<form class="search-form search-form-advanced" action={ templ.URL(action) } method="get">
 		<input type="hidden" name="advanced" value="1"/>
 		{ children... }
-		<textarea name="q" rows="3" placeholder={ placeholder } aria-label="Search query" data-ottrecql data-lint="/api/ottrecql/validate" data-facilities="/api/ottrecql/facilities" data-activities="/api/ottrecql/activities">{ query }</textarea>
+		<textarea name="q" rows="2" placeholder={ placeholder } aria-label="Search query" data-ottrecql data-lint="/api/ottrecql/validate" data-facilities="/api/ottrecql/facilities" data-activities="/api/ottrecql/activities">{ query }</textarea>
 		<div class="row">
-			<button type="submit">Search</button>
+			<button type="submit" class="btn btn-primary">Search</button>
 			<a class="search-mode" href={ templ.URL(simpleHref) }>{ simpleLabel }</a>
 		</div>
 	</form>

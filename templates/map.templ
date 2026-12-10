@@ -1,12 +1,16 @@
 package templates
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/ottrec/website/internal/asset"
 	"github.com/ottrec/website/pkg/ottrecidx"
 	"github.com/ottrec/website/static"
 )
 
 templ WebsiteMapPage(params WebsiteParams) {
+	{{ page := buildMapPage(params.Data) }}
 	@websitePage(websitePageMeta{
 		Base:      params.Base,
 		Path:      "map",
@@ -18,37 +22,56 @@ templ WebsiteMapPage(params WebsiteParams) {
 		CSS:       []*asset.Asset{static.LeafletCSS, static.LeafletThemeCSS, static.FacilityCSS, static.MapCSS},
 	}) {
 		<h1 class="visually-hidden">Map of City of Ottawa drop-in recreation facilities</h1>
-		<div class="map-filterbar">
-			<button type="button" id="btn-filters">Filters</button>
+		<div class="map-filterbar" hidden>
+			<button type="button" class="btn" id="btn-filters" aria-controls="map-filters" aria-expanded="false">
+				@svgIcon("filter")
+				<span>Filters</span>
+			</button>
 			<div id="filter-chips"></div>
 		</div>
 		<div class="map-main">
-			<aside class="map-filters">
-				<header class="mobile-only">
-					<h2>Filters</h2>
-					<button type="button" id="btn-filters-done">Done</button>
+			<aside class="map-filters" id="map-filters" aria-labelledby="map-filters-title" hidden>
+				<header class="map-filters-head">
+					<h2 id="map-filters-title">Filters</h2>
+					<button type="button" class="btn btn-primary" id="btn-filters-done">Done</button>
 				</header>
-				<section>
+				<section class="map-sec">
 					<div class="check-list">
-						<label class="check" id="filter-starred" hidden><input type="checkbox" id="filter-starred-only"/><span class="name">Starred only</span></label>
-						<label class="check"><input type="checkbox" id="filter-hide-empty"/><span class="name">Hide facilities with no activities</span></label>
+						<label class="check" id="filter-starred" hidden>
+							<input type="checkbox" id="filter-starred-only"/>
+							<span class="name">
+								@svgIcon("star-filled", "map-star-icon")
+								Starred only
+							</span>
+						</label>
+						<label class="check">
+							<input type="checkbox" id="filter-hide-empty"/>
+							<span class="name">Hide facilities with no activities</span>
+						</label>
 					</div>
 				</section>
-				<section>
-					<h2>Weekdays <span class="h2-actions"><button type="button" id="filter-days-all">all</button> <button type="button" id="filter-days-none">none</button></span></h2>
-					<div class="day-row" id="filter-days"></div>
+				<section class="map-sec">
+					@mapSecHead("map-h-days", "Weekdays", "days")
+					<div class="day-row" id="filter-days" role="group" aria-labelledby="map-h-days"></div>
 				</section>
-				<section>
-					<h2>Times <span class="h2-actions"><button type="button" id="filter-slots-all">all</button> <button type="button" id="filter-slots-none">none</button></span></h2>
-					<div class="check-list" id="filter-slots"></div>
+				<section class="map-sec">
+					@mapSecHead("map-h-times", "Times", "slots")
+					<div class="slot-grid" id="filter-slots" role="group" aria-labelledby="map-h-times"></div>
 				</section>
-				<section>
-					<h2>Categories</h2>
-					<div class="check-list" id="filter-categories"></div>
+				<section class="map-sec">
+					@mapSecHead("map-h-cats", "Categories", "")
+					<div class="cat-pills" id="filter-categories" role="group" aria-labelledby="map-h-cats"></div>
 				</section>
-				<section>
-					<h2>Activities <button type="button" class="filtered-flag" id="filter-activities-filtered" title="Clear the category filters" hidden>filtered</button></h2>
-					<div class="check-list" id="filter-activities"></div>
+				<section class="map-sec">
+					<div class="map-sec-head">
+						<h2 class="map-sec-title" id="map-h-acts">Activities</h2>
+						<button type="button" class="filtered-flag" id="filter-activities-filtered" title="Clear the category filters" hidden>
+							filtered
+							@svgIcon("close")
+						</button>
+						<span class="map-sec-rule"></span>
+					</div>
+					<div class="check-list" id="filter-activities" role="group" aria-labelledby="map-h-acts"></div>
 				</section>
 			</aside>
 			<div class="map-map">
@@ -59,35 +82,73 @@ templ WebsiteMapPage(params WebsiteParams) {
 					</div>
 				</noscript>
 				<div class="map-chips" id="map-chips"></div>
-				<div class="fac-detail" id="fac-detail">
+				<div class="fac-detail" id="fac-detail" role="dialog" aria-label="Facility details">
 					<header>
-						<button type="button" id="fac-detail-close">Close ✕</button>
+						<span class="fac-detail-label">Facility details</span>
+						<button type="button" class="btn" id="fac-detail-close">Close</button>
 					</header>
 					<div id="fac-detail-content"></div>
 				</div>
 				//@TempWarning(true)
 			</div>
-			<section class="map-facilities">
-				<button type="button" class="sheet-toggle" id="fac-sheet-toggle">Facilities</button>
-				<header>
-					<div class="row">
-						<span id="fac-count"></span>
-						<select id="fac-order" aria-label="Sort facilities by">
-							<option value="alpha" selected>A-Z</option>
+			<section class="map-facilities" aria-labelledby="map-h-facs">
+				<button type="button" class="sheet-toggle" id="fac-sheet-toggle" aria-controls="fac-list" aria-expanded="false" hidden>
+					<span id="fac-sheet-count"></span>
+					@svgIcon("chevron-up")
+				</button>
+				<header class="map-facs-head">
+					<h2 class="visually-hidden" id="map-h-facs">Facilities</h2>
+					<div class="map-facs-row">
+						<span id="fac-count">{ strconv.Itoa(len(page.List)) } facilities</span>
+						<select class="input" id="fac-order" aria-label="Sort facilities by" hidden>
+							<option value="alpha" selected>A–Z</option>
 							<option value="distance">Distance</option>
 						</select>
 					</div>
-					<input type="search" id="fac-search" placeholder="Filter by name" aria-label="Filter facilities by name"/>
+					<label class="search-field" id="fac-search-field" hidden>
+						@svgIcon("search")
+						<input type="search" class="input" id="fac-search" placeholder="Filter by name…" aria-label="Filter facilities by name"/>
+					</label>
 				</header>
-				<ul id="fac-list"></ul>
+				<ul id="fac-list">
+					for _, f := range page.List {
+						<li class="fac-item" data-index={ strconv.Itoa(f.Index) }>
+							<div class="fac-item-top">
+								<a class="fac-name-link" href={ templ.URL("/schedules/facility/" + f.Slug) }>{ f.Name }</a>
+								@facStar(f.Slug)
+							</div>
+							<div class="fac-item-meta">
+								<span class="fac-street">{ f.Street }</span>
+								<span class="fac-item-count">{ mapActivitiesLabel(f.Activities) }</span>
+							</div>
+						</li>
+					}
+				</ul>
 			</section>
 		</div>
-		@templ.JSONScript("map-data", buildMapData(params.Data))
+		@templ.JSONScript("map-data", page.Data)
 		<script src={ static.Path(static.StarredJS) }></script>
 		@websiteMapTiles()
 		<script src={ static.Path(static.MapJS) }></script>
 		<script src={ static.Path(static.FacilityModalJS) }></script>
 	}
+}
+
+// mapSecHead renders a filter section heading with a hairline rule and, if
+// actions is set, the "all" and "none" buttons (ids filter-{actions}-all and
+// filter-{actions}-none).
+templ mapSecHead(id, title, actions string) {
+	<div class="map-sec-head">
+		<h2 class="map-sec-title" id={ id }>{ title }</h2>
+		<span class="map-sec-rule"></span>
+		if actions != "" {
+			<span class="map-sec-actions">
+				<button type="button" id={ "filter-" + actions + "-all" } aria-label={ "Select all " + strings.ToLower(title) }>all</button>
+				<span aria-hidden="true">·</span>
+				<button type="button" id={ "filter-" + actions + "-none" } aria-label={ "Clear " + strings.ToLower(title) }>none</button>
+			</span>
+		}
+	</div>
 }
 
 type WebsiteMapPopupParams struct {

@@ -280,3 +280,13 @@ func localRFC3339(t time.Time) string {
 func localFormat(t time.Time, layout string) string {
 	return t.In(ottrecidx.TZ).Format(layout)
 }
+
+// navUpdatedLabel formats the dataset timestamp for the header, like "Dec 8,
+// 5pm" or "Dec 8, 5:30pm", in the schedule timezone.
+func navUpdatedLabel(t time.Time) string {
+	t = t.In(ottrecidx.TZ)
+	if t.Minute() == 0 {
+		return t.Format("Jan 2, 3pm")
+	}
+	return t.Format("Jan 2, 3:04pm")
+}

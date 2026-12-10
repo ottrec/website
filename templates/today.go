@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io"
+	"net/url"
 	"os"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -47,10 +47,11 @@ func TodayFeedDate() string {
 	return timeNow().In(ottrecidx.TZ).Format(time.DateOnly)
 }
 
-// WebsiteTodayParams parameterizes the "what's on" feed page. The simple filters
-// are client-side (the pills in today.ts); the advanced mode is server-side: it
-// runs an ottrecql query and builds the feed from the filtered data, replacing
-// the pills with the query box (mirroring the schedules advanced search).
+// WebsiteTodayParams parameterizes the "what's on" feed page. The f-* filters
+// in URL are applied by the server where possible (todayview.go) and by
+// today.ts; the advanced mode runs an ottrecql query and builds the feed from
+// the filtered data, replacing the simple filters with the query box
+// (mirroring the schedules advanced search).
 type WebsiteTodayParams struct {
 	Base       string
 	Data       ottrecidx.DataRef // full data, for slugs and the updated timestamp
@@ -59,6 +60,7 @@ type WebsiteTodayParams struct {
 	Advanced   bool              // advanced (ottrecql) search mode
 	Query      string            // current query box contents
 	QueryError string            // query parse/limit error to show instead of the feed
+	URL        url.Values        // request query (the f-* filter and view state)
 }
 
 // todaySession is one placed drop-in session in the feed: a single parsed
@@ -67,20 +69,21 @@ type WebsiteTodayParams struct {
 // placed by their own date semantics, independently — we never merge or
 // override across them (see PLAN.md "flag, never resolve").
 type todaySession struct {
-	Start     int    // start minutes from midnight (for sorting/filtering)
-	End       int    // end minutes from midnight (may exceed 1440 for overnight)
-	Time      string // human clock-range label
-	Activity  string
-	Facility  string
-	Slug      string
-	Region    string
-	Sector    string // sector display label ("Central"…/"Other")
-	Cats      int    // bitmask of [ScheduleCategories] indexes (+ Other bit)
-	Weekday   int    // 0 = Sunday, for the weekday filter
-	Qual      string // date-range qualifier, shown only for bounded/seasonal schedules
-	Fixed     bool   // a published fixed-date (holiday/special) session
-	SourceURL string // City of Ottawa facility page (for warning lines + the source link)
-	GroupKey  string // the session's schedule group key (see [ScheduleGroupKey]; for /api/changes)
+	Start      int    // start minutes from midnight (for sorting/filtering)
+	End        int    // end minutes from midnight (may exceed 1440 for overnight)
+	Time       string // human clock-range label
+	Activity   string
+	Facility   string
+	Slug       string
+	Region     string
+	Sector     string // sector display label ("Central"…/"Other")
+	Cats       int    // bitmask of [ScheduleCategories] indexes (+ Other bit)
+	Weekday    int    // 0 = Sunday, for the weekday filter
+	Qual       string // date-range qualifier, shown only for bounded/seasonal schedules
+	Fixed      bool   // a published fixed-date (holiday/special) session
+	SourceURL  string // City of Ottawa facility page (for warning lines + the source link)
+	GroupKey   string // the session's schedule group key (see [ScheduleGroupKey]; for /api/changes)
+	GroupTitle string // the schedule group's title (e.g. "Swim and aquafitness")
 
 	// warning flags (per facility/group), each shown as a warning line under
 	// the session opening a modal sourced from /api/changes or
@@ -180,27 +183,23 @@ func todayHourLabel(h int) string {
 	return fmt.Sprintf("%d %s", hh, ap)
 }
 
-// todayFeed is the whole server-rendered feed plus the metadata island the
-// client needs to drive the filter pills.
+// todayFeed is the placed sessions for each day of the feed window, plus the
+// facilities they belong to.
 type todayFeed struct {
-	Days []todayFeedDay
-	JSON todayDataJSON
+	Days       []todayFeedDay
+	Facilities []todayFacility // facilities with at least one placed session, by name
+	Updated    string          // dataset date (YYYY-MM-DD, Ottawa time)
 }
 
-// todayDataJSON is embedded into the page as a JSON island and consumed by the
-// filter pills in static/today.ts.
-type todayDataJSON struct {
-	Updated    string              `json:"updated"`
-	Weekdays   []string            `json:"weekdays"`   // Sun..Sat
-	Categories []string            `json:"categories"` // [ScheduleCategories] + Other
-	Sectors    []string            `json:"sectors"`    // group order for the facility pill
-	Facilities []todayFacilityJSON `json:"facilities"`
-}
-
-type todayFacilityJSON struct {
-	Slug   string `json:"slug"`
-	Name   string `json:"name"`
-	Sector string `json:"sector"`
+// todayFacility is a facility with sessions in the feed.
+type todayFacility struct {
+	Slug      string
+	Name      string
+	Region    string
+	Sector    string // sector display label ("Central"…/"Other")
+	SourceURL string
+	Address   string
+	Ref       ottrecidx.FacilityRef
 }
 
 // ScheduleGroupKey returns a short URL-safe identifier for a facility's
@@ -245,6 +244,17 @@ func todayHasChangesContent(fac ottrecidx.FacilityRef, grp ottrecidx.ScheduleGro
 	}
 	return strings.TrimSpace(fac.GetNotificationsHTML()) != "" ||
 		strings.TrimSpace(fac.GetSpecialHoursHTML()) != ""
+}
+
+// todayHasGroupChanges reports whether any of the facility's schedule groups
+// has posted schedule changes.
+func todayHasGroupChanges(fac ottrecidx.FacilityRef) bool {
+	for grp := range fac.ScheduleGroups() {
+		if strings.TrimSpace(grp.GetScheduleChangesHTML()) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // todayRangeIntersects reports whether the effective date range er (0 = open
@@ -309,7 +319,7 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 	type facMeta struct {
 		slug, region, sector string
 	}
-	facList := []todayFacilityJSON{}
+	facList := []todayFacility{}
 	facSeen := map[string]bool{}
 
 	for fac := range data.Facilities() {
@@ -360,6 +370,7 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 		facHasSession := false
 		for grp := range fac.ScheduleGroups() {
 			gk := ScheduleGroupKey(grp)
+			gt := strings.TrimSpace(grp.GetTitle())
 
 			// with enrichment, warn only when posted content may actually
 			// apply during the feed window (the milder notice tier covers
@@ -446,6 +457,7 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 							Qual:                 qual,
 							SourceURL:            sourceURL,
 							GroupKey:             gk,
+							GroupTitle:           gt,
 							Changes:              changes,
 							EnrichedNotice:       notice,
 							EnrichedOtherChanges: otherChanges,
@@ -576,6 +588,7 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 					Weekday:                int(dates[i].Weekday()),
 					SourceURL:              sourceURL,
 					GroupKey:               gk,
+					GroupTitle:             gt,
 					Holiday:                holidayAll || holidayDay[i],
 					EnrichedSeeSchedule:    seeSchedDay[i],
 					Incomplete:             incomplete,
@@ -588,10 +601,14 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 
 		if facHasSession && !facSeen[meta.slug] {
 			facSeen[meta.slug] = true
-			facList = append(facList, todayFacilityJSON{
-				Slug:   meta.slug,
-				Name:   fac.GetName(),
-				Sector: meta.sector,
+			facList = append(facList, todayFacility{
+				Slug:      meta.slug,
+				Name:      fac.GetName(),
+				Region:    meta.region,
+				Sector:    meta.sector,
+				SourceURL: sourceURL,
+				Address:   fac.GetAddress(),
+				Ref:       fac,
 			})
 		}
 	}
@@ -639,25 +656,38 @@ func buildTodayFeed(data ottrecidx.DataRef, enrich enrichidx.Ref, slug func(stri
 		})
 	}
 
-	// facility pill options, grouped by sector then alphabetical
 	sort.SliceStable(facList, func(a, b int) bool {
 		return facList[a].Name < facList[b].Name
 	})
+	return todayFeed{
+		Days:       days,
+		Facilities: facList,
+		Updated:    data.Index().Updated().In(loc).Format("2006-01-02"),
+	}
+}
+
+// todaySectors returns the sector display labels in display order, with the
+// trailing "Other" group.
+func todaySectors() []string {
 	sectors := make([]string, 0, len(activitySectorOrder)+1)
 	for _, s := range activitySectorOrder {
 		sectors = append(sectors, s.String())
 	}
-	sectors = append(sectors, "Other")
+	return append(sectors, "Other")
+}
 
-	feed := todayFeed{
-		Days: days,
-		JSON: todayDataJSON{
-			Updated:    data.Index().Updated().In(loc).Format("2006-01-02"),
-			Weekdays:   slices.Clone(mapDays),
-			Categories: categoryNames(),
-			Sectors:    sectors,
-			Facilities: facList,
-		},
+// todayFeedSummary counts the sessions in the feed, excluding ones a notice
+// cancels, and the facilities with at least one placed session. Used by the
+// homepage.
+func todayFeedSummary(feed todayFeed) (sessions, facilities int) {
+	for _, d := range feed.Days {
+		for _, h := range d.Hours {
+			for _, s := range h.Sessions {
+				if !s.EnrichedCancelled {
+					sessions++
+				}
+			}
+		}
 	}
-	return feed
+	return sessions, len(feed.Facilities)
 }

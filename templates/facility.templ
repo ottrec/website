@@ -2,104 +2,122 @@ package templates
 
 import (
 	"github.com/ottrec/website/pkg/ottrecidx"
+	"strconv"
 	"strings"
 )
 
 // WebsiteFacilityArticle renders the full information and schedules for a
-// facility, in a similar structure to pkg/ottrecexph. It is used by the map
-// popups and the schedules pages. Any children are rendered as extra links
-// under the header. See [WebsiteFacilityArticleOptions].
+// facility, in a similar structure to pkg/ottrecexph. It is used by the
+// schedules pages, the facility modal, and the map popups. The top band holds
+// the facility header, any children (rendered as extra links under it), and
+// the facility-level notices; the schedule groups follow. See
+// [WebsiteFacilityArticleOptions].
 templ WebsiteFacilityArticle(fac ottrecidx.FacilityRef, opts WebsiteFacilityArticleOptions) {
+	{{ lv := opts.level() }}
+	{{ special := strings.TrimSpace(fac.GetSpecialHoursHTML()) }}
+	{{ notifications := strings.TrimSpace(fac.GetNotificationsHTML()) }}
+	{{ errs := hasFacilityErrors(fac) }}
 	<article class="facility">
-		<header class="facility-header">
-			<hgroup>
-				<h1 class="facility-name">
-					if opts.Link != "" {
-						<a href={ templ.URL(opts.Link) }>{ fac.GetName() }</a>
-					} else {
-						{ fac.GetName() }
+		<div class={ "facility-top", templ.KV("has-advisories", special != "" || notifications != "" || errs) }>
+			<header class="facility-header">
+				<hgroup>
+					@facHeading(lv, "facility-name", "") {
+						if opts.Link != "" {
+							<a href={ templ.URL(opts.Link) }>{ fac.GetName() }</a>
+						} else {
+							{ fac.GetName() }
+						}
+						if opts.Star != "" {
+							{ " " }
+							@facStar(opts.Star)
+						}
 					}
-					if opts.Star != "" {
-						{ " " }
-						@facStar(opts.Star)
+					if opts.Region {
+						if s := facilityRegionLabel(fac); s != "" {
+							<p class="facility-region">{ s }</p>
+						}
 					}
-				</h1>
-				if opts.Region {
-					if s := facilityRegionLabel(fac); s != "" {
-						<p class="facility-region">{ s }</p>
-					}
-				}
-				if t := fac.GetSourceDate(); !t.IsZero() {
-					<p class="facility-updated">
-						{ "Updated " }
-						@localTime(t, "2006-01-02 at 3:04 PM")
-					</p>
-				}
-			</hgroup>
-			if opts.HeaderLinks {
-				<nav class="facility-header-links">
-					if u := facilityDirectionsURL(fac); u != "" {
-						<a href={ templ.URL(u) } target="_blank" rel="noopener">Directions</a>
-					}
-					if u := fac.GetSourceURL(); u != "" {
-						<a href={ templ.URL(u) } target="_blank" rel="noopener">City of Ottawa</a>
-					}
-				</nav>
-			}
-		</header>
-		<nav class="facility-links">
-			{ children... }
-		</nav>
-		if !opts.HeaderLinks && opts.GroupKey == "" {
-			<section class="facility-address">
-				<h2>Address</h2>
-				<address>
-					if addr := strings.TrimSpace(fac.GetAddress()); addr != "" {
-						<p>
-							for i, line := range strings.Split(addr, "\n") {
-								if i > 0 {
-									<br/>
-								}
-								{ strings.TrimSpace(line) }
-							}
+					if t := fac.GetSourceDate(); !t.IsZero() {
+						<p class="facility-updated">
+							{ "Updated " }
+							@localTime(t, "2006-01-02 at 3:04 PM")
 						</p>
 					}
-					if u := fac.GetSourceURL(); u != "" {
-						<p class="facility-url"><a href={ templ.URL(u) } target="_blank" rel="noopener">{ u }</a></p>
+				</hgroup>
+				if opts.HeaderLinks {
+					<nav class="facility-header-links" aria-label="Facility links">
+						if u := facilityDirectionsURL(fac); u != "" {
+							<a href={ templ.URL(u) } target="_blank" rel="noopener">Directions</a>
+						}
+						if u := fac.GetSourceURL(); u != "" {
+							<a href={ templ.URL(u) } target="_blank" rel="noopener">City of Ottawa</a>
+						}
+					</nav>
+				}
+			</header>
+			<nav class="facility-links">
+				{ children... }
+			</nav>
+			if !opts.HeaderLinks && opts.GroupKey == "" {
+				<section class="facility-address">
+					@facHeading(lv+1, "adv-label", "") {
+						Address
 					}
-				</address>
-			</section>
-		}
-		if h := strings.TrimSpace(fac.GetSpecialHoursHTML()); h != "" {
-			<section class="facility-special-hours note-box note-warn">
-				// it's unfortunate that I have to repeat the facility name
-				// here, but without it, LLMs reading the page (especially
-				// ChatGPT) misinterpret the cancellations as applying to all
+					<address>
+						if addr := strings.TrimSpace(fac.GetAddress()); addr != "" {
+							<p>
+								for i, line := range strings.Split(addr, "\n") {
+									if i > 0 {
+										<br/>
+									}
+									{ strings.TrimSpace(line) }
+								}
+							</p>
+						}
+						if u := fac.GetSourceURL(); u != "" {
+							<p class="facility-url"><a href={ templ.URL(u) } target="_blank" rel="noopener">{ u }</a></p>
+						}
+					</address>
+				</section>
+			}
+			if special != "" || notifications != "" || errs {
+				// the visible labels are short; the accessible names repeat the
+				// facility name, since without it, readers of the whole page
+				// (especially LLMs) misinterpret the notices as applying to all
 				// facilities
-				@facilityBox("Special Hours \u2013 "+fac.GetName(), false, opts.List) {
-					@rawScrapedHTML(h)
-				}
-			</section>
-		}
-		if h := strings.TrimSpace(fac.GetNotificationsHTML()); h != "" {
-			<section class="facility-notifications note-box note-warn">
-				// same about the repeated facility name
-				@facilityBox("Notifications \u2013 "+fac.GetName(), false, opts.List) {
-					@rawScrapedHTML(h)
-				}
-			</section>
-		}
-		if hasFacilityErrors(fac) {
-			<section class="facility-errors note-box note-error">
-				<h2>Errors</h2>
-				<ul>
-					for e := range fac.GetErrors() {
-						<li>{ e }</li>
+				<div class="facility-advisories">
+					if special != "" {
+						<section class="adv adv-warn facility-special-hours">
+							@facHeading(lv+1, "adv-label", facilityAdvisoryLabel("Special hours", fac.GetName())) {
+								Special hours
+							}
+							@rawScrapedHTML(special)
+						</section>
 					}
-				</ul>
-			</section>
-		}
-		<section class={ "facility-schedules", templ.KV("facility-schedules-list", opts.List) }>
+					if notifications != "" {
+						<section class="adv adv-info facility-notifications">
+							@facHeading(lv+1, "adv-label", facilityAdvisoryLabel("Notifications", fac.GetName())) {
+								Notifications
+							}
+							@rawScrapedHTML(notifications)
+						</section>
+					}
+					if errs {
+						<section class="adv adv-error facility-errors">
+							@facHeading(lv+1, "adv-label", facilityAdvisoryLabel("Incomplete data", fac.GetName())) {
+								Incomplete data
+							}
+							<ul>
+								for e := range fac.GetErrors() {
+									<li>{ e }</li>
+								}
+							</ul>
+						</section>
+					}
+				</div>
+			}
+		</div>
+		<div class={ "facility-schedules", templ.KV("facility-schedules-list", opts.List) }>
 			for i, grp := range indexedSeq(fac.ScheduleGroups()) {
 				if opts.GroupKey == "" || ScheduleGroupKey(grp) == opts.GroupKey {
 					<section
@@ -108,26 +126,24 @@ templ WebsiteFacilityArticle(fac ottrecidx.FacilityRef, opts WebsiteFacilityArti
 							id={ facilityAnchorID(opts.Anchors, i) }
 						}
 					>
-						if !opts.List {
-							<h3>{ grp.GetTitle() }</h3>
-						}
-						if h := strings.TrimSpace(grp.GetScheduleChangesHTML()); h != "" {
-							<section class="schedule-group-changes note-box note-warn">
-								// same about the repeated facility/group name
-								@facilityBox("Schedule Changes \u2013 "+fac.GetName()+" \u2013 "+grp.GetTitle(), true, opts.List) {
-									@rawScrapedHTML(h)
-								}
-							</section>
-						}
-						if hasReservationLinks(grp) {
-							<section class="schedule-group-reservation note-box">
-								// same about the repeated facility/group name
-								<h4>{ "Reservation \u2013 "+fac.GetName()+" \u2013 "+grp.GetTitle() }</h4>
-								<ul>
+						<div class="sg-head">
+							@facHeading(lv+1, "", "") {
+								{ grp.GetTitle() }
+							}
+							if hasReservationLinks(grp) {
+								<ul class="grp-reservation" aria-label={ facilityAdvisoryLabel("Reservation", fac.GetName(), grp.GetTitle()) }>
 									for u := range grp.GetReservationLinks() {
 										<li><a href={ templ.URL(u.URL) } target="_blank" rel="noopener">{ u.Label }</a></li>
 									}
 								</ul>
+							}
+						</div>
+						if h := strings.TrimSpace(grp.GetScheduleChangesHTML()); h != "" {
+							<section class="grp-changes">
+								@facHeading(lv+2, "adv-label", facilityAdvisoryLabel("Schedule changes", fac.GetName(), grp.GetTitle())) {
+									Schedule changes
+								}
+								@rawScrapedHTML(h)
 							</section>
 						}
 						for sch := range grp.Schedules() {
@@ -140,7 +156,7 @@ templ WebsiteFacilityArticle(fac ottrecidx.FacilityRef, opts WebsiteFacilityArti
 					</section>
 				}
 			}
-		</section>
+		</div>
 	</article>
 }
 
@@ -148,6 +164,7 @@ templ WebsiteFacilityArticle(fac ottrecidx.FacilityRef, opts WebsiteFacilityArti
 type WebsiteFacilityModalParams struct {
 	Slug     string
 	Facility ottrecidx.FacilityRef
+	GroupKey string // limit the schedules to one group (a [ScheduleGroupKey]); "" for all
 }
 
 // WebsiteFacilityModal is the HTML fragment fetched over XHR for the ephemeral
@@ -155,29 +172,10 @@ type WebsiteFacilityModalParams struct {
 // the standalone /schedules/facility/{slug} page. It renders the full facility
 // article with a permalink to that page under the header.
 templ WebsiteFacilityModal(params WebsiteFacilityModalParams) {
-	@WebsiteFacilityArticle(params.Facility, WebsiteFacilityArticleOptions{Anchors: params.Slug, HeaderLinks: true, Star: params.Slug, Region: true}) {
-		<a href={ templ.URL("/schedules/facility/" + params.Slug) }>Full schedule page</a>
+	@WebsiteFacilityArticle(params.Facility, WebsiteFacilityArticleOptions{Anchors: params.Slug, HeaderLinks: true, Star: params.Slug, Region: true, GroupKey: params.GroupKey}) {
+		<a href={ templ.URL("/schedules/facility/" + params.Slug) }>See all schedules</a>
 	}
 	@todayModalSource(params.Facility.GetSourceURL())
-}
-
-// facilityBox renders the header of a boxed section around its children,
-// collapsible (open by default) on the schedules list view. sub uses the
-// schedule-group heading level (the styles are identical).
-templ facilityBox(title string, sub bool, collapse bool) {
-	if collapse {
-		<details open>
-			<summary>{ title }</summary>
-			{ children... }
-		</details>
-	} else {
-		if sub {
-			<h4>{ title }</h4>
-		} else {
-			<h2>{ title }</h2>
-		}
-		{ children... }
-	}
 }
 
 // activityResv renders the reservation requirement badge for an activity, if
@@ -286,11 +284,10 @@ templ websiteFacilitySchedule(sch ottrecidx.ScheduleRef) {
 
 // facilityErrorsSection lists the facilities whose data couldn't be fully
 // read, with the messages, so parse problems are visible on the page rather
-// than silently missing data (they're rare enough to show in full). Each row
-// opens the same /api/errors modal as the per-session warnings (via the
-// data-warn click handlers on the today and activity landing pages); the
-// facility link keeps its own modal and is the no-JS path. Renders nothing
-// when there are no errors.
+// than silently missing data (they're rare enough to show in full). On the
+// category landing pages, activitytoday.ts opens the facility's notices and
+// errors on a row click; the facility link keeps its own modal and is the
+// no-JS path. Renders nothing when there are no errors.
 templ facilityErrorsSection(items []facilityErrorItem, id string) {
 	if len(items) > 0 {
 		<section
@@ -299,20 +296,24 @@ templ facilityErrorsSection(items []facilityErrorItem, id string) {
 				id={ id }
 			}
 		>
-			<h2>Incomplete data</h2>
-			<p class="facerrs-note">Some information for these facilities couldn't be read automatically and may be incomplete. Check the official facility page before you go.</p>
-			<ul class="facerrs-list">
-				for _, it := range items {
-					<li data-warn="errors" data-slug={ it.Slug }>
-						<a class="facerrs-fac" href={ templ.URL("/schedules/facility/" + it.Slug) } data-facility-modal={ it.Slug }>{ it.Facility }</a>
-						<ul class="facerrs-msgs">
-							for _, e := range it.Errors {
-								<li>{ e }</li>
-							}
-						</ul>
-					</li>
-				}
-			</ul>
+			<div class="section-head">
+				<h2 class="section-title">Incomplete data ({ strconv.Itoa(len(items)) })</h2>
+			</div>
+			<div class="card facerrs-card">
+				<p class="facerrs-note">Some information for these facilities couldn't be read automatically and may be incomplete. Check the official facility page before you go.</p>
+				<ul class="shaded-list facerrs-list">
+					for _, it := range items {
+						<li class="shaded-row" data-slug={ it.Slug }>
+							<a class="facerrs-fac" href={ templ.URL("/schedules/facility/" + it.Slug) } data-facility-modal={ it.Slug }>{ it.Facility }</a>
+							<ul class="facerrs-msgs">
+								for _, e := range it.Errors {
+									<li>{ e }</li>
+								}
+							</ul>
+						</li>
+					}
+				</ul>
+			</div>
 		</section>
 	}
 }

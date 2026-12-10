@@ -283,6 +283,18 @@ func SchedulesFilter(data ottrecidx.DataRef, query ottrecql.Node) (ottrecidx.Dat
 	return expr.Filter(data), nil
 }
 
+// SchedulesFacilityCount returns the number of facilities with at least one
+// activity, i.e., the facilities [SchedulesElide] keeps.
+func SchedulesFacilityCount(data ottrecidx.DataRef) int {
+	var n int
+	for fac := range data.Facilities() {
+		if !fac.Activities().Empty() {
+			n++
+		}
+	}
+	return n
+}
+
 // SchedulesElide returns the data with empty items elided.
 func SchedulesElide(data ottrecidx.DataRef) ottrecidx.DataRef {
 	mut := data.Mutate()

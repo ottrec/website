@@ -1,8 +1,10 @@
 'use strict'
 import * as L from 'leaflet'
 import {normalizeText} from './text'
-import {pinHTML, pinIcon} from './pin'
+import {pinDotHTML, pinDotIcon, tooltipHTML} from './pin'
 import {tileAttribution, tileSubdomains, tileURL} from './tiles'
+import {icon} from './icons'
+import closeSVG from './icons/close.svg'
 
 // the shared starred facility store (starred.ts) is a global; see ottrecstarred.d.ts
 
@@ -16,7 +18,7 @@ function showError(msg: string) {
 		const text = document.createElement('span')
 		const close = document.createElement('button')
 		close.type = 'button'
-		close.textContent = '×'
+		close.textContent = '\u00d7'
 		close.title = 'Dismiss'
 		close.addEventListener('click', () => banner!.remove())
 		banner.append(text, close)
@@ -65,7 +67,8 @@ interface DataJSON {
 	updated: string
 	days: string[]
 	slots: string[]      // stable 24h keys used in the URL filter state
-	slotLabels: string[] // am/pm labels shown in the UI
+	slotLabels: string[] // am/pm labels (inclusive last minute)
+	slotShort: string[]  // compact am/pm labels for the pills and chips
 	categories: string[]
 	activities: string[]
 	activityCategories: number[]
@@ -83,7 +86,6 @@ interface Facility {
 	index: number
 	slug: string
 	name: string
-	address: string
 	lat: number
 	lng: number
 }
@@ -108,7 +110,8 @@ class FacilityData {
 	updated: string
 	days: string[]
 	slots: string[]      // stable 24h keys used in the URL filter state
-	slotLabels: string[] // am/pm labels shown in the UI
+	slotLabels: string[] // am/pm labels (inclusive last minute)
+	slotShort: string[]  // compact am/pm labels for the pills and chips
 	categories: string[]
 	activities: string[]
 	facilities: Facility[]
@@ -125,6 +128,7 @@ class FacilityData {
 		this.days = json.days
 		this.slots = json.slots
 		this.slotLabels = json.slotLabels
+		this.slotShort = json.slotShort
 		this.categories = json.categories
 		this.activities = json.activities
 		this.#activityCats = Uint16Array.from(json.activityCategories)
@@ -132,7 +136,6 @@ class FacilityData {
 			index: i,
 			slug: f.slug,
 			name: f.name,
-			address: f.address || '',
 			lat: f.lat || 0,
 			lng: f.lng || 0,
 		}))
@@ -225,6 +228,22 @@ class FacilityData {
 		return out
 	}
 
+	// facilityActivityCounts returns, for each facility, the number of
+	// activities it has and how many of them match the filter's activity,
+	// category, and time parts.
+	facilityActivityCounts(filter: Filter): {total: Uint16Array, matching: Uint16Array} {
+		const q = this.#prepare(filter)
+		const total = new Uint16Array(this.facilities.length)
+		const matching = new Uint16Array(this.facilities.length)
+		for (let i = 0; i < this.facilities.length; i++) {
+			const start = this.#entryStart[i]!, end = this.#entryStart[i + 1]!
+			total[i] = end - start
+			for (let e = start; e < end; e++)
+				if (this.#activityAllowed(this.#entryActivity[e]!, q) && this.#entryTimeMatches(e, q)) matching[i]!++
+		}
+		return {total, matching}
+	}
+
 	// activityInCategories reports whether activity a is in any of the given
 	// categories (an empty set matches all).
 	activityInCategories(a: number, categories: Set<number>): boolean {
@@ -290,6 +309,7 @@ class FacilityData {
 	}
 }
 
+
 const data = new FacilityData(JSON.parse(document.getElementById('map-data')!.textContent!))
 
 const filter: Filter = {
@@ -304,13 +324,20 @@ const filter: Filter = {
 let order = 'alpha'
 let visible: number[] = []
 
+// reveal the JS-only controls
+document.body.classList.add('map-js')
+for (const el of document.querySelectorAll<HTMLElement>('.map-filterbar, .map-filters, #fac-sheet-toggle, #fac-order, #fac-search-field'))
+	el.hidden = false
+
 const listEl = document.getElementById('fac-list')!
 const searchEl = document.getElementById('fac-search') as HTMLInputElement
 const mobileQuery = window.matchMedia('(max-width: 900px)')
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 const facCountEl = document.getElementById('fac-count')!
 const sheetToggleEl = document.getElementById('fac-sheet-toggle')!
+const sheetCountEl = document.getElementById('fac-sheet-count')!
 const filterChipsEl = document.getElementById('filter-chips')!
+const filtersBtnEl = document.getElementById('btn-filters')!
 
 // the chips live in the mobile filter bar on narrow screens and overlaid on
 // the map on wide ones
@@ -325,7 +352,7 @@ mobileQuery.addEventListener('change', () => {
 	// them and let scheduleOverlaySync unwind any history entry we pushed for them
 	if (!mobileQuery.matches) {
 		document.body.classList.remove('detail-open')
-		document.body.classList.remove('filters-open')
+		setFiltersOpen(false, false)
 	}
 	scheduleOverlaySync()
 })
@@ -387,14 +414,14 @@ const pinIcons = new Map<number, L.DivIcon>()  // facility index -> pin icon
 const popupCache = new Map<string, Promise<string>>() // slug -> popup content
 for (const f of data.facilities) {
 	if (!f.lat && !f.lng) continue
-	const icon = pinIcon(ottrecStarred.has(f.slug))
+	const icon = pinDotIcon(ottrecStarred.has(f.slug))
 	const marker = L.marker([f.lat, f.lng], {icon})
 	// register this before bindTooltip so hoveredIndex is current by the time
 	// Leaflet's own mouseover handler opens the tooltip and fires tooltipopen
 	// (listeners run in registration order) otherwise the tooltipopen guard
 	// below sees a stale hoveredIndex and suppresses every genuine hover
 	marker.on('mouseover', () => { hoveredIndex = f.index; setHighlight(f.index, true) })
-	marker.bindTooltip(f.name, {direction: 'top'})
+	marker.bindTooltip(tooltipHTML(f.name), {direction: 'top'})
 	marker.on('tooltipopen', () => {
 		// suppress tooltips opened while dragging or replayed afterwards for pins
 		// the cursor isn't actually over (see hoveredIndex above)
@@ -468,7 +495,7 @@ async function renderFacility(f: Facility, setContent: (html: string) => void, i
 //
 // Leaflet anchors the container with inline `left`/`bottom`, so we shift it with
 // margins (which Leaflet never touches, so they survive map moves): margin-left
-// moves it horizontally, and margin-bottom vertically — but since `bottom`
+// moves it horizontally, and margin-bottom vertically, but since `bottom`
 // offsets the margin edge, a *larger* margin-bottom moves the box *up*. A
 // margin-top would do nothing here (the auto `top` absorbs it). When shifted the
 // tip no longer points at the marker, so it's hidden.
@@ -482,13 +509,16 @@ function ensurePopupInView(popup: L.Popup) {
 	const m = map.getContainer().getBoundingClientRect()
 	const p = el.getBoundingClientRect()
 	const pad = 12
+	// keep clear of the filter chips overlaid on the top of the map
+	const chips = filterChipsEl.getBoundingClientRect()
+	const padTop = filterChipsEl.childElementCount && !mobileQuery.matches ? chips.bottom - m.top + 8 : pad
 	let dx = 0, dy = 0
 	if (p.left < m.left + pad) dx = p.left - (m.left + pad)
 	else if (p.right > m.right - pad) dx = p.right - (m.right - pad)
-	if (p.top < m.top + pad) dy = p.top - (m.top + pad)
+	if (p.top < m.top + padTop) dy = p.top - (m.top + padTop)
 	else if (p.bottom > m.bottom - pad) dy = p.bottom - (m.bottom - pad)
 	if (dx) el.style.marginLeft = -dx + 'px'
-	if (dy) el.style.marginBottom = baseBottom + dy + 'px' // dy<0 (top cut) shrinks it → moves down
+	if (dy) el.style.marginBottom = baseBottom + dy + 'px' // dy<0 (top cut) shrinks it, which moves it down
 	if (tip) tip.style.display = dx || dy ? 'none' : ''
 }
 
@@ -503,19 +533,52 @@ function loadPopup(f: Facility, popup: L.Popup) {
 // facility details panel over the map for mobile
 
 const detailContentEl = document.getElementById('fac-detail-content')!
+const detailCloseEl = document.getElementById('fac-detail-close')!
 let detailToken = 0
+let detailReturnFocus: HTMLElement | null = null
 
 function openDetail(f: Facility) {
 	const token = ++detailToken
 	detailContentEl.innerHTML = '<div class="fac-popup-loading">Loading…</div>'
+	detailContentEl.scrollTop = 0
+	if (!document.body.classList.contains('detail-open')) {
+		const active = document.activeElement
+		detailReturnFocus = active instanceof HTMLElement && active !== document.body ? active : null
+	}
 	document.body.classList.add('detail-open')
+	detailCloseEl.focus({preventScroll: true})
 	scheduleOverlaySync()
 	renderFacility(f, (html) => detailContentEl.innerHTML = html, () => token !== detailToken)
 }
 
 function closeDetail() {
+	if (!document.body.classList.contains('detail-open')) return
 	document.body.classList.remove('detail-open')
+	restoreFocus(detailReturnFocus)
+	detailReturnFocus = null
 	scheduleOverlaySync()
+}
+
+// restoreFocus moves the focus back to el if it's still usable, i.e., when an
+// overlay closes while the focus is inside it.
+function restoreFocus(el: HTMLElement | null) {
+	if (el && el.isConnected && el.offsetParent !== null) el.focus({preventScroll: true})
+}
+
+// mobile filter panel
+
+let filtersReturnFocus = false
+
+function setFiltersOpen(open: boolean, focus = true) {
+	if (open === document.body.classList.contains('filters-open')) return
+	document.body.classList.toggle('filters-open', open)
+	filtersBtnEl.setAttribute('aria-expanded', String(open))
+	if (open) {
+		filtersReturnFocus = focus
+		if (focus) document.getElementById('btn-filters-done')!.focus({preventScroll: true})
+	} else if (filtersReturnFocus && mobileQuery.matches) {
+		filtersBtnEl.focus({preventScroll: true})
+	}
 }
 
 // closing an overlay (a facility popup, the mobile detail panel, or the mobile
@@ -525,7 +588,7 @@ function closeDetail() {
 // pressing Back closes the overlay instead of navigating away (or undoing a
 // filter change). The entry is added/removed only on the real edges of "is any
 // overlay open", coalesced across a frame so switching markers (close-then-open)
-// and the mobile popup→panel handoff don't churn the history. Open/close is
+// and the mobile popup-to-panel handoff don't churn the history. Open/close is
 // tracked with plain flags rather than history.state, since syncURL's
 // replaceState clobbers the state object.
 let popupVisible = false       // a leaflet popup is currently open
@@ -547,8 +610,8 @@ function overlayOpen(): boolean {
 function closeOverlays() {
 	popupVisible = false
 	map.closePopup()
-	document.body.classList.remove('detail-open')
-	document.body.classList.remove('filters-open')
+	closeDetail()
+	setFiltersOpen(false)
 }
 
 // scheduleOverlaySync reconciles the history entry with whether an overlay is
@@ -564,8 +627,9 @@ function scheduleOverlaySync() {
 			overlayPushed = true
 			history.pushState(null, '', location.href)
 		} else {
-			// closed via the UI (popup ×, map click, panel close/done button) or a
-			// resize: unwind our entry; the resulting popstate restores the filter URL
+			// closed via the UI (popup close, map click, panel close/done button,
+			// Escape) or a resize: unwind our entry; the resulting popstate
+			// restores the filter URL
 			overlayPushed = false
 			overlayBackPending = true
 			history.back()
@@ -592,6 +656,17 @@ window.addEventListener('popstate', () => {
 	writeFilterURL()
 })
 
+// Escape closes the topmost overlay
+document.addEventListener('keydown', (ev) => {
+	if (ev.key !== 'Escape' || ev.defaultPrevented) return
+	if (mobileQuery.matches && document.body.classList.contains('filters-open')) setFiltersOpen(false)
+	else if (document.body.classList.contains('detail-open')) closeDetail()
+	else if (popupVisible) map.closePopup()
+	else return
+	ev.preventDefault()
+	scheduleOverlaySync()
+})
+
 function setHighlight(i: number, on: boolean) {
 	const marker = markers.get(i)
 	if (marker) {
@@ -599,10 +674,10 @@ function setHighlight(i: number, on: boolean) {
 		if (el) el.classList.toggle('hl', on)
 		marker.setZIndexOffset(on ? 1000 : 0)
 	}
-	const item = listEl.querySelector('li[data-index="' + i + '"]')
+	const item = listItems.get(i)
 	if (item) {
-		item.classList.toggle('hl', on)
-		if (on) item.scrollIntoView({block: 'nearest'})
+		item.li.classList.toggle('hl', on)
+		if (on && item.li.isConnected) item.li.scrollIntoView({block: 'nearest'})
 	}
 }
 
@@ -610,7 +685,7 @@ function focusFacility(i: number) {
 	const f = data.facilities[i]!
 	const marker = markers.get(i)
 	if (!marker) return
-	document.body.classList.remove('list-open')
+	setListOpen(false)
 	if (!map.getBounds().contains([f.lat, f.lng]))
 		map.setView([f.lat, f.lng], Math.max(map.getZoom(), 14))
 	marker.openPopup()
@@ -642,7 +717,8 @@ function buildFilters() {
 		daysEl.append(btn)
 		return btn
 	})
-	slotRows = buildCheckList(document.getElementById('filter-slots')!, data.slotLabels, filter.slots)
+	slotRows = buildCheckList(document.getElementById('filter-slots')!, data.slotShort, filter.slots)
+	slotRows.forEach((r, i) => r.row.title = data.slotLabels[i]!)
 	catRows = buildCheckList(document.getElementById('filter-categories')!, data.categories, filter.categories, applyCategorySelection)
 	actRows = buildCheckList(document.getElementById('filter-activities')!, data.activities, filter.activities)
 }
@@ -685,9 +761,12 @@ function buildCheckList(el: HTMLElement, labels: string[], set: Set<number>, cha
 function syncControls() {
 	starredOnlyEl.checked = filter.starredOnly
 	hideEmptyEl.checked = filter.hideEmpty
-	dayBtns.forEach((btn, d) => btn.classList.toggle('on', filter.days.has(d)))
-	slotRows.forEach((r, i) => r.input.checked = filter.slots.has(i))
-	catRows.forEach((r, i) => r.input.checked = filter.categories.has(i))
+	dayBtns.forEach((btn, d) => {
+		btn.classList.toggle('on', filter.days.has(d))
+		btn.setAttribute('aria-pressed', String(filter.days.has(d)))
+	})
+	for (const [rows, set] of [[slotRows, filter.slots], [catRows, filter.categories]] as const)
+		rows.forEach((r, i) => r.row.classList.toggle('on', r.input.checked = set.has(i)))
 	actRows.forEach((r, i) => r.input.checked = filter.activities.has(i))
 	searchEl.value = filter.name
 }
@@ -750,7 +829,7 @@ function filterURL(): string {
 // writeFilterURL replaces the current history entry's URL with the filter URL,
 // without touching the entry's state or adding to the history. It deliberately
 // passes null state so it never resurrects an overlay's pushed marker state
-// (see the overlay history handling below).
+// (see the overlay history handling above).
 function writeFilterURL() {
 	const url = filterURL()
 	if (url !== location.pathname + location.search + location.hash)
@@ -817,87 +896,121 @@ function loadURLState() {
 		showToast('Some filters were reset because the schedule data changed (' + reset.join(', ') + ').')
 }
 
-// rendering
+// facility list
 
-function update() {
-	visible = data.matchingFacilities(filter)
-	sortVisible()
-	renderList()
-	updateMarkers()
-	renderEdgeArrows()
-	applyCounts(slotRows, data.slotCounts(filter))
-	applyCounts(catRows, data.categoryCounts(filter))
-	applyCounts(actRows, data.activityCounts(filter))
-	syncActivityVisibility()
-	renderChips()
-	const count = visible.length + '/' + data.facilities.length + ' facilit' + (data.facilities.length === 1 ? 'y' : 'ies')
-	facCountEl.textContent = count
-	sheetToggleEl.textContent = count + (document.body.classList.contains('list-open') ? ' ▾' : ' ▴')
-	syncURL()
+// the server-rendered list items, reordered and filtered in place
+interface ListItem {
+	li: HTMLLIElement
+	dist: HTMLElement
+	count: HTMLElement
 }
 
-function cmpName(a: number, b: number) {
-	return data.facilities[a]!.name.localeCompare(data.facilities[b]!.name)
+const listItems = new Map<number, ListItem>() // facility index -> item
+for (const li of listEl.querySelectorAll<HTMLLIElement>('li.fac-item')) {
+	const i = Number(li.dataset['index'])
+	const f = data.facilities[i]
+	if (!f) continue
+	const link = li.querySelector<HTMLAnchorElement>('a.fac-name-link')!
+	// the name links to the full schedule so middle/ctrl/cmd-click and "open
+	// in new tab" work; a plain click shows the popup instead
+	link.addEventListener('click', (ev) => {
+		ev.stopPropagation() // don't also trigger the list item's click
+		if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return // let the browser open it
+		ev.preventDefault()
+		focusFacility(i)
+	})
+	link.addEventListener('focus', () => setHighlight(i, true))
+	link.addEventListener('blur', () => setHighlight(i, false))
+	li.addEventListener('mouseenter', () => setHighlight(i, true))
+	li.addEventListener('mouseleave', () => setHighlight(i, false))
+	li.addEventListener('click', () => focusFacility(i))
+	const count = li.querySelector<HTMLElement>('.fac-item-count')!
+	const dist = document.createElement('span')
+	dist.className = 'fac-dist'
+	count.before(dist)
+	listItems.set(i, {li, dist, count})
 }
 
-function cmpStarred(a: number, b: number) {
-	return Number(ottrecStarred.has(data.facilities[b]!.slug)) - Number(ottrecStarred.has(data.facilities[a]!.slug))
+const listEmptyEl = document.createElement('li')
+listEmptyEl.className = 'fac-list-empty'
+listEmptyEl.textContent = 'No matching facilities.'
+
+function listGroupHead(label: string, cls = ''): HTMLLIElement {
+	const li = document.createElement('li')
+	li.className = 'fac-group-head' + (cls ? ' ' + cls : '')
+	const h = document.createElement('h3')
+	h.textContent = label
+	const rule = document.createElement('span')
+	rule.className = 'fac-group-rule'
+	li.append(h, rule)
+	return li
 }
 
-function sortVisible() {
-	if (order === 'distance') {
-		const c = map.getCenter()
-		const kx = Math.cos(c.lat * Math.PI / 180)
-		const dist = (i: number) => {
-			const f = data.facilities[i]!
-			if (!f.lat && !f.lng) return Infinity
-			const dx = (f.lng - c.lng) * kx, dy = f.lat - c.lat
-			return dx * dx + dy * dy
-		}
-		visible.sort((a, b) => dist(a) - dist(b) || cmpName(a, b))
-	} else {
-		// starred facilities first, then alphabetical
-		visible.sort((a, b) => cmpStarred(a, b) || cmpName(a, b))
-	}
+// activitiesLabel matches mapActivitiesLabel in map.go.
+function activitiesLabel(n: number): string {
+	return n === 0 ? 'No activities' : n === 1 ? '1 activity' : n + ' activities'
+}
+
+function formatDistance(m: number): string {
+	return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km'
+}
+
+// distanceFromCenter returns the distance from the map center to facility i
+// in meters (Infinity without coordinates).
+function distanceFromCenter(i: number, c: L.LatLng): number {
+	const f = data.facilities[i]!
+	if (!f.lat && !f.lng) return Infinity
+	return c.distanceTo([f.lat, f.lng])
 }
 
 function renderList() {
-	const frag = document.createDocumentFragment()
-	for (const i of visible) {
-		const f = data.facilities[i]!
-		const li = document.createElement('li')
-		li.dataset['index'] = String(i)
-		li.tabIndex = 0
-		const h = document.createElement('h2')
-		// the name links to the full schedule so middle/ctrl/cmd-click and "open
-		// in new tab" work and crawlers see a real href; a plain click shows the
-		// popup instead
-		const link = document.createElement('a')
-		link.href = '/schedules/facility/' + encodeURIComponent(f.slug)
-		link.textContent = f.name
-		link.addEventListener('click', (ev) => {
-			ev.stopPropagation() // don't also trigger the list item's click
-			if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return // let the browser open it
-			ev.preventDefault()
-			focusFacility(i)
-		})
-		h.append(link)
-		const star = document.createElement('button')
-		star.type = 'button'
-		star.className = 'fac-star msym'
-		star.dataset['facStar'] = f.slug
-		h.append(star)
-		const addr = document.createElement('p')
-		addr.className = 'addr'
-		addr.textContent = f.address
-		li.append(h, addr)
-		li.addEventListener('mouseenter', () => setHighlight(i, true))
-		li.addEventListener('mouseleave', () => setHighlight(i, false))
-		li.addEventListener('click', () => focusFacility(i))
-		frag.append(li)
+	if (!visible.length) {
+		for (const [i, item] of listItems)
+			if (item.li.classList.contains('hl')) setHighlight(i, false)
+		listEl.replaceChildren(listEmptyEl)
+		return
 	}
+	const counts = data.facilityActivityCounts(filter)
+	const activityFiltered = filter.days.size > 0 || filter.slots.size > 0 || filter.categories.size > 0 || filter.activities.size > 0
+	const center = map.getCenter()
+	const frag = document.createDocumentFragment()
+	let starredCount = 0
+	if (order === 'distance') frag.append(listGroupHead('Nearest to map center'))
+	else for (const i of visible) if (ottrecStarred.has(data.facilities[i]!.slug)) starredCount++
+	let other = false
+	visible.forEach((i, n) => {
+		const item = listItems.get(i)
+		if (!item) return
+		if (starredCount) {
+			// the starred ones are sorted first
+			if (n === 0) frag.append(listGroupHead('Starred (' + starredCount + ')', 'starred'))
+			else if (!other && n === starredCount) frag.append(listGroupHead('Other facilities (' + (visible.length - starredCount) + ')'))
+			other ||= n >= starredCount
+		}
+		if (order === 'distance') {
+			const d = distanceFromCenter(i, center)
+			item.dist.textContent = isFinite(d) ? formatDistance(d) : ''
+		} else {
+			item.dist.textContent = ''
+		}
+		const total = counts.total[i]!
+		const matching = activityFiltered && total > 0
+		item.count.textContent = matching ? counts.matching[i] + ' matching' : activitiesLabel(total)
+		item.count.classList.toggle('matching', matching)
+		frag.append(item.li)
+	})
+	// moving the items clears their hover state without a mouseleave, so drop
+	// the list highlights (but not one for a hovered pin)
+	for (const [i, item] of listItems)
+		if (i !== hoveredIndex && item.li.classList.contains('hl')) setHighlight(i, false)
 	listEl.replaceChildren(frag)
-	ottrecStarred.sync() // wire up and set the state of the new star buttons
+}
+
+// mobile facilities sheet
+
+function setListOpen(open: boolean) {
+	document.body.classList.toggle('list-open', open)
+	sheetToggleEl.setAttribute('aria-expanded', String(open))
 }
 
 function updateMarkers() {
@@ -915,7 +1028,7 @@ function updateMarkers() {
 	}
 }
 
-// edge arrows: a blue arrow at the map edge for each visible facility that's
+// edge arrows: an arrow at the map edge for each visible facility that's
 // off-screen, pointing toward it; clicking it pans the map to that facility.
 const edgeArrowsEl = document.createElement('div')
 edgeArrowsEl.className = 'edge-arrows'
@@ -933,11 +1046,13 @@ function scheduleEdgeArrows() {
 function renderEdgeArrows() {
 	const size = map.getSize()
 	const inset = 18 // keep arrows just inside the map edge
+	// on mobile, the collapsed facilities sheet covers the bottom of the map
+	const bottom = mobileQuery.matches ? sheetToggleEl.offsetHeight : 0
+	const minX = inset, maxX = size.x - inset, minY = inset, maxY = size.y - bottom - inset
 	// the overlay sits above the map panes, so hide it while a popup/detail panel
 	// covers the map (and when the map is too small to have a meaningful interior)
-	if (overlayOpen() || size.x < 2 * inset || size.y < 2 * inset) { edgeArrowsEl.replaceChildren(); return }
-	const cx = size.x / 2, cy = size.y / 2
-	const minX = inset, maxX = size.x - inset, minY = inset, maxY = size.y - inset
+	if (overlayOpen() || maxX - minX < 2 * inset || maxY - minY < 2 * inset) { edgeArrowsEl.replaceChildren(); return }
+	const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2
 	// bucket off-screen facilities by edge position so a crowded edge stays
 	// legible; each bucket keeps the facility nearest the viewport (and a count)
 	const buckets = new Map<string, {i: number, dist: number, x: number, y: number, angle: number, count: number}>()
@@ -998,7 +1113,7 @@ function renderChips() {
 			clear: () => filter.days.clear(),
 		})
 	for (const s of [...filter.slots].sort((a, b) => a - b))
-		chips.push({label: data.slotLabels[s]!, clear: () => filter.slots.delete(s)})
+		chips.push({label: data.slotShort[s]!, clear: () => filter.slots.delete(s)})
 	for (const c of [...filter.categories].sort((x, y) => x - y))
 		chips.push({label: data.categories[c]!, clear: () => {
 			filter.categories.delete(c)
@@ -1013,7 +1128,11 @@ function renderChips() {
 		const btn = document.createElement('button')
 		btn.type = 'button'
 		btn.className = 'fchip'
-		btn.textContent = c.label
+		btn.setAttribute('aria-label', 'Remove filter: ' + c.label)
+		const label = document.createElement('span')
+		label.textContent = c.label
+		btn.append(label)
+		btn.insertAdjacentHTML('beforeend', icon(closeSVG))
 		btn.addEventListener('click', () => {
 			c.clear()
 			syncControls()
@@ -1021,6 +1140,44 @@ function renderChips() {
 		})
 		return btn
 	}))
+}
+
+// rendering
+
+function update() {
+	visible = data.matchingFacilities(filter)
+	sortVisible()
+	renderList()
+	updateMarkers()
+	renderEdgeArrows()
+	applyCounts(slotRows, data.slotCounts(filter))
+	applyCounts(catRows, data.categoryCounts(filter))
+	applyCounts(actRows, data.activityCounts(filter))
+	syncActivityVisibility()
+	renderChips()
+	const count = visible.length + '/' + data.facilities.length + ' facilit' + (data.facilities.length === 1 ? 'y' : 'ies')
+	facCountEl.textContent = count
+	sheetCountEl.textContent = count
+	syncURL()
+}
+
+function cmpName(a: number, b: number) {
+	return data.facilities[a]!.name.localeCompare(data.facilities[b]!.name)
+}
+
+function cmpStarred(a: number, b: number) {
+	return Number(ottrecStarred.has(data.facilities[b]!.slug)) - Number(ottrecStarred.has(data.facilities[a]!.slug))
+}
+
+function sortVisible() {
+	if (order === 'distance') {
+		const c = map.getCenter()
+		const dist = new Map(visible.map((i) => [i, distanceFromCenter(i, c)]))
+		visible.sort((a, b) => dist.get(a)! - dist.get(b)! || cmpName(a, b))
+	} else {
+		// starred facilities first, then alphabetical
+		visible.sort((a, b) => cmpStarred(a, b) || cmpName(a, b))
+	}
 }
 
 // wiring
@@ -1041,7 +1198,7 @@ hideEmptyEl.addEventListener('change', () => {
 // sync when stars change (including from another tab)
 ottrecStarred.onchange(() => {
 	for (const [i, marker] of markers) {
-		const html = pinHTML(ottrecStarred.has(data.facilities[i]!.slug))
+		const html = pinDotHTML(ottrecStarred.has(data.facilities[i]!.slug))
 		pinIcons.get(i)!.options.html = html // for markers (re-)added later
 		const el = marker.getElement()
 		if (el) el.innerHTML = html
@@ -1077,18 +1234,18 @@ document.getElementById('filter-slots-none')!.addEventListener('click', () => {
 	syncControls()
 	update()
 })
-document.getElementById('btn-filters')!.addEventListener('click', () => {
+filtersBtnEl.addEventListener('click', () => {
 	// the filter panel covers the map, so close any open facility popup/detail
 	map.closePopup()
-	document.body.classList.remove('detail-open')
-	document.body.classList.add('filters-open')
+	closeDetail()
+	setFiltersOpen(true)
 	scheduleOverlaySync()
 })
 document.getElementById('btn-filters-done')!.addEventListener('click', () => {
-	document.body.classList.remove('filters-open')
+	setFiltersOpen(false)
 	scheduleOverlaySync()
 })
-document.getElementById('fac-detail-close')!.addEventListener('click', closeDetail)
+detailCloseEl.addEventListener('click', closeDetail)
 activitiesFilteredEl.addEventListener('click', () => {
 	// clear the category filters, but leave the checked activities alone
 	filter.categories.clear()
@@ -1096,7 +1253,7 @@ activitiesFilteredEl.addEventListener('click', () => {
 	update()
 })
 sheetToggleEl.addEventListener('click', () => {
-	document.body.classList.toggle('list-open')
+	setListOpen(!document.body.classList.contains('list-open'))
 	update()
 })
 
