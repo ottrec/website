@@ -473,7 +473,7 @@ func WebsiteSchedulesPage(params WebsiteSchedulesParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				if params.QueryError == "" {
+				if params.QueryError == "" && len(params.TOC) > 0 {
 					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<span class=\"schedules-count\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

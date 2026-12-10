@@ -39,6 +39,7 @@ templ WebsiteActivityPage(params WebsiteActivityParams) {
 				<div class="cat-shelf-top">
 					<h1>Ottawa Drop-In { params.Cat.Name }</h1>
 				</div>
+				@pageUpdated(v.Updated)
 				<p class="cat-desc">{ v.Desc }</p>
 				<nav class="cat-actions" aria-label={ params.Cat.Name + " schedules" }>
 					<a class="cat-action cat-action-primary" href={ templ.URL(v.TodayHref) }>
@@ -192,9 +193,8 @@ templ activityTodayCard(v *activityView) {
 					<input class="input" type="search" id="cat-today-q" placeholder={ "Filter " + v.VenueOne + " or activity…" } aria-label="Filter today’s sessions" autocomplete="off"/>
 				</label>
 				<span class="cat-today-times">
-					<input class="input" type="time" id="cat-today-from" aria-label="Ends after" title="Ends after" autocomplete="off"/>
-					<span aria-hidden="true">–</span>
-					<input class="input" type="time" id="cat-today-to" aria-label="Starts before" title="Starts before" autocomplete="off"/>
+					<label title="Sessions ending after this time"><span>From</span><input class="input" type="time" id="cat-today-from" autocomplete="off"/></label>
+					<label title="Sessions starting before this time"><span>To</span><input class="input" type="time" id="cat-today-to" autocomplete="off"/></label>
 					<button type="button" class="btn btn-subtle" id="cat-today-clear" hidden>Clear</button>
 				</span>
 			</div>

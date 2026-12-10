@@ -301,7 +301,7 @@ func (h *websiteSchedulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		// the facility count only describes the unfiltered page
 		desc := "Drop-in schedules across all City of Ottawa recreation facilities."
 		if q == "" {
-			desc = "Drop-in schedules across all " + strconv.Itoa(templates.SchedulesFacilityCount(data)) + " City of Ottawa recreation facilities on one page."
+			desc = "All " + strconv.Itoa(templates.SchedulesFacilityCount(data)) + " City of Ottawa facilities with drop-in schedules on one page."
 		}
 		params := templates.WebsiteSchedulesParams{
 			Base:            h.base(r),

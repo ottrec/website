@@ -1953,6 +1953,10 @@ body.today-page {
 		}
 	}
 }
+.tn-errs {
+	margin: 0;
+	padding-left: 1.15rem;
+}
 .tn-box {
 	padding: .625rem .875rem;
 	background: var(--row-neutral);

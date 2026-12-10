@@ -39,6 +39,7 @@ templ WebsiteTodayPage(params WebsiteTodayParams) {
 			if v.Params.QueryError == "" {
 				@todayFeedCard(v)
 				@todayNotices(v)
+				@todayErrorsNoscript(v.Errors)
 			}
 		</main>
 		<div class="toast" id="toast" role="status" hidden><span id="toast-msg"></span><button type="button" id="toast-undo">Undo</button></div>
@@ -87,6 +88,7 @@ templ todayShelf(v todayView) {
 	<section class="shelf today-shelf" aria-label="Filters">
 		<div class="page">
 			<h1 class="today-title">What's on</h1>
+			@pageUpdated(v.Params.Data.Index().Updated())
 			if v.Params.Advanced {
 				<p class="today-blurb">Build a custom view of the exact facilities, activities, and times you care about.</p>
 				<div class="today-advanced-bar">
@@ -494,6 +496,31 @@ templ todayErrorsPicker(items []facilityErrorItem) {
 			</div>
 		</div>
 	</div>
+}
+
+// todayErrorsNoscript lists the facilities with incomplete data without JS
+// (todayErrorsPicker needs it).
+templ todayErrorsNoscript(items []facilityErrorItem) {
+	if len(items) > 0 {
+		<noscript>
+			<details class="today-notices">
+				<summary>Incomplete data ({ strconv.Itoa(len(items)) })</summary>
+				<div class="tn-body">
+					<p class="tn-intro">Some information for these facilities couldn't be extracted automatically, and may be incomplete or missing.</p>
+					for _, it := range items {
+						<section class="tn-fac">
+							<h3><a href={ templ.URL(todayFacilityHref(it.Slug)) }>{ it.Facility }</a></h3>
+							<ul class="tn-errs">
+								for _, e := range it.Errors {
+									<li>{ e }</li>
+								}
+							</ul>
+						</section>
+					}
+				</div>
+			</details>
+		</noscript>
+	}
 }
 
 // todayNotices renders the posted text behind the rendered day's

@@ -375,6 +375,14 @@ pre {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
+/* the same timestamp in a page header, while the one above is hidden */
+.page-updated {
+    display: none;
+    margin: .125rem 0 0;
+    font-size: .6875rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+}
 /* the color scheme cycle button (theme.ts reveals it and sets data-theme);
  * shows the icon for the current setting */
 .theme-toggle {
@@ -420,6 +428,9 @@ pre {
     }
     .site-updated {
         display: none;
+    }
+    .page-updated {
+        display: block;
     }
 }
 

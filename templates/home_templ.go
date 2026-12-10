@@ -306,7 +306,7 @@ func websiteHomePage(params WebsiteHomeParams, sum *homeSummary) templ.Component
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<span><strong>Carefully designed.</strong> I wrote the scraper (which is the thing which turns the handwritten schedules into something searchable) entirely by hand, with no AI involvment, and designed it to be extremely robust and to never misinterpret data silently. I have past experience building similar sites like one for <a href=\"https://arc.qu.pgaskin.net/swim\">Queen's University ARC swim schedules</a>. While I used AI to help build parts of the website, I spent many days carefully designing features and reviewing code.</span></li><li>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<span><strong>Carefully designed.</strong> I wrote the scraper (which is the thing which turns the handwritten schedules into something searchable) entirely by hand, with no AI involvement, and designed it to be extremely robust and to never misinterpret data silently. I have past experience building similar sites like one for <a href=\"https://arc.qu.pgaskin.net/swim\">Queen's University ARC swim schedules</a>. While I used AI to help build parts of the website, I spent many days carefully designing features and reviewing code.</span></li><li>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

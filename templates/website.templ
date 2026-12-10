@@ -236,6 +236,14 @@ templ websiteSocialHead(meta websitePageMeta) {
 	}
 }
 
+// pageUpdated is the data timestamp for a page header, shown at the widths
+// where the topnav hides its own.
+templ pageUpdated(updated time.Time) {
+	if !updated.IsZero() {
+		<p class="page-updated"><time datetime={ localRFC3339(updated) }>Updated { navUpdatedLabel(updated) }</time></p>
+	}
+}
+
 // websiteTopNav renders the shared sticky header. active is the slug of the
 // active nav link ("" for none), and updated is the data timestamp (zero to
 // omit, e.g., when the data isn't available).

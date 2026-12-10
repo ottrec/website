@@ -154,7 +154,7 @@ var homeNews = []homeNewsItem{
 	{"2026-12-09", "Dec 9, 2026", templ.Raw(`You can now search for activities and facilities directly from the homepage.`)},
 	{"2026-12-09", "Dec 9, 2026", templ.Raw(`The <a href="/today">today</a> page has been completely reworked to make filtering easier and more flexible, and to make the list of activities much easier to read.`)},
 	{"2026-12-09", "Dec 9, 2026", templ.Raw(`The activity pages (e.g., <a href="/schedules/skating">skating</a>) have been redesigned to be less cluttered and more relevant.`)},
-	{"2026-12-09", "Dec 9, 2026", templ.Raw("I've put in a a significant amount of effort redesigning this website from the ground up to improve the design, readability, and functionality.")},
+	{"2026-12-09", "Dec 9, 2026", templ.Raw("I've put in a significant amount of effort redesigning this website from the ground up to improve the design, readability, and functionality.")},
 	{"2026-07-10", "July 10, 2026", templ.Raw(`I've added some tips to various parts of the website to make it easier to use.`)},
 	{"2026-07-08", "July 8, 2026", templ.Raw(`The activity pages have been completely revamped and now include facility information and a list of upcoming activities.`)},
 	{"2026-07-07", "July 7, 2026", templ.Raw(`The <a href="/today">today</a> page now shows more helpful warnings about potential cancellations or time changes.`)},
