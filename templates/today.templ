@@ -608,54 +608,36 @@ templ WebsiteTodayErrors(fac ottrecidx.FacilityRef) {
 // WebsiteTodayChangesParams is the data for the schedule-changes modal fragment.
 type WebsiteTodayChangesParams struct {
 	Facility  ottrecidx.FacilityRef
-	Group     ottrecidx.ScheduleGroupRef
-	HasGroup  bool
-	AllGroups bool // every group's schedule changes instead of Group's
+	Groups    []ottrecidx.ScheduleGroupRef // schedule groups to show the posted changes of
+	AllGroups bool                         // every group of the facility instead of Groups
 }
 
 // WebsiteTodayChanges is the HTML fragment fetched for the posted changes
-// details: the group's schedule changes plus the facility's notifications and
-// special hours, verbatim, with a link to the official page at the bottom.
+// details: the schedule changes of the requested groups plus the facility's
+// notifications and special hours, verbatim, with a link to the official page
+// at the bottom.
 templ WebsiteTodayChanges(params WebsiteTodayChangesParams) {
 	{{ fac := params.Facility }}
+	{{ changed := params.changedGroups() }}
 	<div class="dm-frag">
 		<h2 class="dm-frag-title">{ fac.GetName() }</h2>
-		{{ title := "" }}
-		if params.HasGroup {
-			{{ title = strings.TrimSpace(params.Group.GetTitle()) }}
-			if title != "" {
+		if len(params.Groups) == 1 && !params.AllGroups {
+			if title := strings.TrimSpace(params.Groups[0].GetTitle()); title != "" {
 				<p class="dm-frag-lead">{ title }</p>
 			}
-			if h := strings.TrimSpace(params.Group.GetScheduleChangesHTML()); h != "" {
-				<section class="dm-box">
-					<h3>
-						Schedule changes
-						if title != "" {
-							<span class="dm-grp">· { title }</span>
-						}
-					</h3>
-					<div class="ott-html">
-						@rawScrapedHTML(h)
-					</div>
-				</section>
-			}
 		}
-		if params.AllGroups {
-			for grp := range fac.ScheduleGroups() {
-				if h := strings.TrimSpace(grp.GetScheduleChangesHTML()); h != "" {
-					<section class="dm-box">
-						<h3>
-							Schedule changes
-							if t := strings.TrimSpace(grp.GetTitle()); t != "" {
-								<span class="dm-grp">· { t }</span>
-							}
-						</h3>
-						<div class="ott-html">
-							@rawScrapedHTML(h)
-						</div>
-					</section>
-				}
-			}
+		for _, grp := range changed {
+			<section class="dm-box">
+				<h3>
+					Schedule changes
+					if t := strings.TrimSpace(grp.GetTitle()); t != "" {
+						<span class="dm-grp">· { t }</span>
+					}
+				</h3>
+				<div class="ott-html">
+					@rawScrapedHTML(strings.TrimSpace(grp.GetScheduleChangesHTML()))
+				</div>
+			</section>
 		}
 		if h := strings.TrimSpace(fac.GetNotificationsHTML()); h != "" {
 			<section class="dm-box">
@@ -673,7 +655,7 @@ templ WebsiteTodayChanges(params WebsiteTodayChangesParams) {
 				</div>
 			</section>
 		}
-		if !todayHasChangesContent(fac, params.Group, params.HasGroup) && !(params.AllGroups && todayHasGroupChanges(fac)) {
+		if len(changed) == 0 && !todayHasChangesContent(fac, ottrecidx.ScheduleGroupRef{}, false) {
 			<p class="dm-empty">No schedule changes, notifications, or special hours are currently posted for this facility.</p>
 		}
 		@todayFragSource(fac.GetSourceURL())

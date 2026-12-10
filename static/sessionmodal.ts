@@ -47,6 +47,8 @@ export interface FacilityNotices {
 	facility: ModalFacility
 	/** limits the schedule changes to one schedule group (key "" = facility notices only) */
 	group?: {key: string; title?: string}
+	/** keys of the schedule groups to show the posted changes of, in place of group's */
+	groups?: string[]
 	/** replaces the default kicker (e.g. the dates of a posted change) */
 	kicker?: string
 	onHide?: () => void
@@ -179,7 +181,8 @@ export function openFacilityNoticesModal(n: FacilityNotices): void {
 	h += footHTML(fac, n.group?.key || '', n.group?.title || '', !!n.onHide)
 	const {m, t} = open(h, fac.name, n.onHide)
 	const slug = encodeURIComponent(fac.slug)
-	const scope = n.group ? '&group=' + encodeURIComponent(n.group.key) : '&all=1'
+	const keys = n.groups ?? (n.group ? [n.group.key] : null)
+	const scope = keys ? keys.map((k) => '&group=' + encodeURIComponent(k)).join('') : '&all=1'
 	fill(m, t, '.sm-verbatim-body', '/api/changes?facility=' + slug + scope, (frag) => {
 		const boxes = [...frag.querySelectorAll('.dm-box')]
 		return boxes.length ? boxes : [...frag.querySelectorAll('.dm-empty')]

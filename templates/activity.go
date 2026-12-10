@@ -268,6 +268,7 @@ type activityChangeItem struct {
 	Slug      string
 	GroupKey  string   // schedule group key for /api/changes; "" = facility-scoped
 	GroupName string   // schedule group title ("" when facility-scoped)
+	GroupKeys string   // comma-separated keys of the groups to show the posted changes of
 	Dates     []string // date chips like "Sun, Jul 12", or plain words when nothing usable resolved
 	DateAmbig bool     // Dates is the raw text as posted, shown with a "?" (not a full interpretation)
 	DateNA    bool     // Dates is a plain-words placeholder ("dates unknown" / "no dates found")
@@ -291,6 +292,7 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 		fac, slug string
 		group     string // group key for the changes modal; "" = facility-scoped
 		title     string // group title
+		groups    string // comma-separated group keys for the changes modal
 	}
 	var all []entry
 	seen := map[string]bool{}
@@ -298,17 +300,24 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 		name := fac.GetName()
 		slug := slugger(name)
 		ef := enrich.Facility(name)
-		add := func(items []enrichidx.Item, group, title string) {
+		add := func(items []enrichidx.Item, group, title, groups string) {
 			for _, it := range items {
 				if !seen[it.ID] {
 					seen[it.ID] = true
-					all = append(all, entry{it: it, fac: name, slug: slug, group: group, title: title})
+					all = append(all, entry{it: it, fac: name, slug: slug, group: group, title: title, groups: groups})
 				}
 			}
 		}
-		add(ef.Items(from), "", "")
+		// a facility-scoped item can affect any of the category's groups
+		// there, so its details show the posted changes of each
+		var keys []string
 		for grp := range fac.ScheduleGroups() {
-			add(ef.Group(grp.GetLabel()).Items(from), ScheduleGroupKey(grp), strings.TrimSpace(grp.GetTitle()))
+			keys = append(keys, ScheduleGroupKey(grp))
+		}
+		add(ef.Items(from), "", "", strings.Join(keys, ","))
+		for grp := range fac.ScheduleGroups() {
+			key := ScheduleGroupKey(grp)
+			add(ef.Group(grp.GetLabel()).Items(from), key, strings.TrimSpace(grp.GetTitle()), key)
 		}
 	}
 	// dated items chronologically, undated ones last (stable: source order)
@@ -327,6 +336,7 @@ func buildActivityChanges(filtered ottrecidx.DataRef, enrich enrichidx.Ref, slug
 			Slug:      e.slug,
 			GroupKey:  e.group,
 			GroupName: e.title,
+			GroupKeys: e.groups,
 			Text:      e.it.Text,
 		}
 		// prefer an exact reading of the resolved dates; when the span can't

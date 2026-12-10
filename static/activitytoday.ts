@@ -259,7 +259,12 @@ document.addEventListener('click', (ev) => {
 	const slug = row.dataset['slug']!
 	const name = row.querySelector('a')?.textContent?.trim() || slug
 	if (row.classList.contains('cat-change'))
-		openFacilityNoticesModal({facility: modalFacility(slug, name), group: {key: row.dataset['group'] || '', title: row.dataset['groupTitle'] || ''}, kicker: row.dataset['dates'] || ''})
+		openFacilityNoticesModal({
+			facility: modalFacility(slug, name),
+			group: {key: row.dataset['group'] || '', title: row.dataset['groupTitle'] || ''},
+			groups: (row.dataset['groups'] || '').split(',').filter(Boolean),
+			kicker: row.dataset['dates'] || '',
+		})
 	else
 		openFacilityNoticesModal({facility: modalFacility(slug, name)})
 })

@@ -826,8 +826,9 @@ func (h *websiteTodayHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 }
 
 // websiteTodayChangesHandler serves the HTML fragment for the today page's
-// details modals: the schedule changes for a facility's group (or all of its
-// groups with all=1) plus its notifications and special hours.
+// details modals: the schedule changes for the facility's groups named by the
+// group params (or all of its groups with all=1) plus its notifications and
+// special hours.
 type websiteTodayChangesHandler struct {
 	websiteHandlerBase
 }
@@ -837,18 +838,27 @@ func (h *websiteTodayChangesHandler) ServeHTTP(w http.ResponseWriter, r *http.Re
 	w.Header().Set("Cache-Control", "public, no-cache")
 
 	slug := r.URL.Query().Get("facility")
-	group := r.URL.Query().Get("group")
+	keys := r.URL.Query()["group"] // may repeat
+	keys = keys[:min(len(keys), 32)]
 	all := r.URL.Query().Get("all") == "1"
 	h.render(w, r, func(data ottrecidx.DataRef) (templ.Component, int, error) {
 		fac, ok := templates.MapFacilityBySlug(data, slug)
 		if !ok {
 			return templates.WebsiteErrorPage("Not Found", "no facility matching "+strconv.Quote(slug)), http.StatusNotFound, nil
 		}
-		grp, hasGroup := templates.FacilityGroupByKey(fac, group)
+		var groups []ottrecidx.ScheduleGroupRef
+		seen := map[string]bool{}
+		for _, key := range keys {
+			if grp, ok := templates.FacilityGroupByKey(fac, key); ok {
+				if k := templates.ScheduleGroupKey(grp); !seen[k] {
+					seen[k] = true
+					groups = append(groups, grp)
+				}
+			}
+		}
 		return templates.WebsiteTodayChanges(templates.WebsiteTodayChangesParams{
 			Facility:  fac,
-			Group:     grp,
-			HasGroup:  hasGroup,
+			Groups:    groups,
 			AllGroups: all,
 		}), http.StatusOK, nil
 	})

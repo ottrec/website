@@ -325,7 +325,7 @@ templ activityChangeGroup(kind, title, one, many string, items []activityChangeI
 // span stay on one source line so no space separates the facility from its
 // colon.
 templ activityChangeRow(it activityChangeItem) {
-	<li class="shaded-row cat-change" data-slug={ it.Slug } data-group={ it.GroupKey } data-group-title={ it.GroupName } data-dates={ strings.Join(it.Dates, ", ") }>
+	<li class="shaded-row cat-change" data-slug={ it.Slug } data-group={ it.GroupKey } data-group-title={ it.GroupName } data-groups={ it.GroupKeys } data-dates={ strings.Join(it.Dates, ", ") }>
 		for _, d := range it.Dates {
 			<span class={ "cat-date", templ.KV("ambig", it.DateAmbig), templ.KV("na", it.DateNA) }>{ d }</span>
 		}

@@ -246,15 +246,25 @@ func todayHasChangesContent(fac ottrecidx.FacilityRef, grp ottrecidx.ScheduleGro
 		strings.TrimSpace(fac.GetSpecialHoursHTML()) != ""
 }
 
-// todayHasGroupChanges reports whether any of the facility's schedule groups
-// has posted schedule changes.
-func todayHasGroupChanges(fac ottrecidx.FacilityRef) bool {
-	for grp := range fac.ScheduleGroups() {
+// changedGroups returns the schedule groups with posted schedule changes among
+// the ones the fragment was asked for.
+func (p WebsiteTodayChangesParams) changedGroups() []ottrecidx.ScheduleGroupRef {
+	var out []ottrecidx.ScheduleGroupRef
+	add := func(grp ottrecidx.ScheduleGroupRef) {
 		if strings.TrimSpace(grp.GetScheduleChangesHTML()) != "" {
-			return true
+			out = append(out, grp)
 		}
 	}
-	return false
+	if p.AllGroups {
+		for grp := range p.Facility.ScheduleGroups() {
+			add(grp)
+		}
+	} else {
+		for _, grp := range p.Groups {
+			add(grp)
+		}
+	}
+	return out
 }
 
 // todayRangeIntersects reports whether the effective date range er (0 = open
