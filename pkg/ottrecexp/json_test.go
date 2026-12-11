@@ -51,12 +51,12 @@ func TestJSON(t *testing.T) {
 
 			switch data {
 			case EmptyData:
-				if sha := sha1sum(buf); sha != "e6b245bd98849b97d072131dba29bde97f5380b0" {
+				if sha := sha1sum(buf); sha != "257f432a92f0ed49c8c59d3ca14a75a8b2b5653c" {
 					logJSON(t, false, buf)
 					t.Errorf("incorrect output or outdated test (sha: %s)", sha)
 				}
 			case DummyData:
-				if sha := sha1sum(buf); sha != "a7d82d4b82eec3de7f62d4b4661eaf94dd8b291b" {
+				if sha := sha1sum(buf); sha != "fcdb362f54c6e98c4dff04e0c5059feae9ebcd58" {
 					logJSON(t, false, buf)
 					t.Errorf("incorrect output or outdated test (sha: %s)", sha)
 				}

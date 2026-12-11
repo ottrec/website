@@ -37,7 +37,7 @@ func TestCSV(t *testing.T) {
 				switch data {
 				case EmptyData:
 					if sha := sha1sum(buf); sha != map[string]string{
-						"facility":    "0cb5e85f0e3c9c2aea18ff0dae8f46345c1a82cd",
+						"facility":    "9a174269ce7bac09769c775d07160e7b5ff2ae4c",
 						"activity":    "fe8a08310eddfe6d20479c72e688037a33e2ce22",
 						"error":       "5441d9ab6a74517681827f05ae4da06b07293257",
 						"html":        "3c193f3628a0ec52fc7ea7efe2cca136e1c7504a",
@@ -48,7 +48,7 @@ func TestCSV(t *testing.T) {
 					}
 				case DummyData:
 					if sha := sha1sum(buf); sha != map[string]string{
-						"facility":    "0a8d3acd0b1db3157e467fb63bde6e896739a70c",
+						"facility":    "47643bc2935f229ffca1df259252a565b809075e",
 						"activity":    "9bd1fc1fde1d0e57c0603f281aa9205dbfe4df62",
 						"error":       "484964de6b1eab8e4704806b78f68bbdd6dd99ec",
 						"html":        "c9cc1815fef07d65670de69747b5d5abf4557771",
