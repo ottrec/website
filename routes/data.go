@@ -287,7 +287,8 @@ func (h *dataPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			redirect = true
 		}
 	}
-	if redirect {
+	// canonical url for the preview with the specified options
+	target := func(raw, all bool) string {
 		target := r.URL.EscapedPath()
 		sep := "?"
 		if raw {
@@ -301,8 +302,11 @@ func (h *dataPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if q != "" {
 			target += sep + "q=" + url.QueryEscape(q)
 		}
+		return target
+	}
+	if redirect {
 		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+		http.Redirect(w, r, target(raw, all), http.StatusTemporaryRedirect)
 		return
 	}
 
@@ -455,13 +459,31 @@ func (h *dataPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.End(true)
 			x.Start(nil, "style")
 			x.Raw([]byte("/*<![CDATA[*/" +
-				".preview-nav{display:flex;justify-content:space-between;align-items:center;" +
-				"padding:.5rem 1rem;background:var(--bg-2);" +
-				"border-bottom:1px solid var(--ui-2);position:sticky;top:0;z-index:10}" +
-				".preview-filter{padding:.3rem 1rem;background:var(--bg-3);" +
-				"border-bottom:1px solid var(--ui-2);font-size:.8em;" +
-				"color:var(--tx-2)}" +
-				".preview-filter code{color:var(--tx)}" +
+				".preview-nav,.preview-filter{" +
+				"padding-inline:max(var(--page-pad-x),calc((100% - var(--page-width))/2 + var(--page-pad-x)));" +
+				"border-bottom:1px solid var(--border)}" +
+				".preview-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;white-space:nowrap;" +
+				"min-height:3rem;background:var(--bg-header);" +
+				"-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);" +
+				"position:sticky;top:0;z-index:10;font-size:.8125rem;font-weight:500}" +
+				".preview-nav>:first-child{justify-self:start}" +
+				".preview-nav>:last-child{justify-self:end}" +
+				".preview-nav span{display:flex;gap:.75rem}" +
+				".preview-nav a{color:var(--muted-foreground)}" +
+				".preview-nav a:hover{color:var(--link);text-decoration:none}" +
+				".preview-nav .preview-view{gap:.35rem}" +
+				".preview-view a{display:flex;align-items:center;gap:.4rem;padding:.18rem .55rem .18rem .45rem;" +
+				"border-radius:.35rem;line-height:1.4;color:var(--foreground);background:#C6C6BC}" +
+				".preview-view a:hover{color:var(--foreground);background:#BABAAF}" +
+				".preview-view a::before{content:\"\";flex:none;width:.8rem;height:.8rem;" +
+				"border:1px solid #8E8E84;border-radius:3px;background:var(--card)}" +
+				".preview-view a[aria-current]::before{border-color:var(--primary);" +
+				"background:var(--primary) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E" +
+				"%3Cpath d='M2.6 6.3l2.3 2.3 4.5-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E" +
+				"%3C/svg%3E\") center/contain no-repeat}" +
+				".preview-filter{padding-block:.4rem;background:var(--bg-shelf);" +
+				"font-size:.75rem;color:var(--muted-foreground)}" +
+				".preview-filter code{color:var(--foreground)}" +
 				"/*]]>*/",
 			))
 			x.End(false)
@@ -473,6 +495,25 @@ func (h *dataPreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			x.Start(nil, "a")
 			x.Attr(nil, "href", "https://data.ottrec.ca/")
 			x.Text(false, "\u2190 data.ottrec.ca")
+			x.End(false)
+			x.Start(nil, "span")
+			x.Attr(nil, "class", "preview-view")
+			for _, v := range []struct {
+				label, title, href string
+				on                 bool
+			}{
+				{"Raw", "Show the scraped text instead of the parsed values", target(!raw, all), raw},
+				{"All", "Include facilities, schedules, and activities without times", target(raw, !all), all},
+			} {
+				x.Start(nil, "a")
+				x.Attr(nil, "href", v.href)
+				x.Attr(nil, "title", v.title)
+				if v.on {
+					x.Attr(nil, "aria-current", "true")
+				}
+				x.Text(false, v.label)
+				x.End(false)
+			}
 			x.End(false)
 			x.Start(nil, "span")
 			x.Start(nil, "a")
