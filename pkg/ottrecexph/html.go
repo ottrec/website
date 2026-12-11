@@ -39,305 +39,373 @@ type Options struct {
 const xhtml xmlwriter.NS = "http://www.w3.org/1999/xhtml"
 
 const css = `
-	/* ink and paper palette, matching the main ottrec.ca website (website.css) */
 	:root {
-		color-scheme: light dark;
-		--bg:    light-dark(#F6F6F3, #121210); /* background */
-		--bg-2:  light-dark(#FFFFFF, #1A1A18); /* card */
-		--bg-3:  light-dark(#F1F1EC, #242421); /* bg-subtle */
-		--tx:    light-dark(#121211, #ECECE6); /* foreground */
-		--tx-2:  light-dark(#5C5C57, #A1A19A); /* muted-foreground */
-		--ui-2:  light-dark(#D8D8D0, #2E2E2A); /* border */
-		--bl:    light-dark(#0B5CAD, #74B4F6); /* link */
-		--bl-bg: light-dark(#DCEAF8, #1B3552); /* bg-active */
-		--ye-bg: light-dark(#FFFBEB, #2A2112); /* row-warning */
-		--ye-ui: light-dark(#EBDDBB, #483A1C); /* border-warning-soft */
-		--re:    light-dark(#B91C1C, #F87171); /* error */
-		--re-bg: light-dark(#FEF2F2, #2B1718); /* row-error */
-		--re-ui: light-dark(#F3C6C6, #58282A); /* border-error */
-		--sans:  'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-		--mono:  'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		color-scheme: light;
+		--background: #F6F6F3;
+		--card: #FFFFFF;
+		--bg-header: rgba(229, 229, 222, .96);
+		--bg-shelf: #F1F1EC;
+		--bg-subtle: #F1F1EC;
+		--row-neutral: #F7F7F3;
+		--border: #D8D8D0;
+		--border-card: #D4D4CC;
+		--shadow-card: 0 1px 2px rgba(0, 0, 0, .05);
+		--foreground: #121211;
+		--muted-foreground: #5C5C57;
+		--bg-active: #DCEAF8;
+		--fg-active: #0B4B8C;
+		--primary: #0B5CAD;
+		--link: #0B5CAD;
+		--error: #B91C1C;
+		--warning: #B45309;
+		--info: #0B5CAD;
+		--r-card: .375rem;
+		--r-control: .25rem;
+		--page-width: 84rem;
+		--page-pad-x: 1rem;
+		--pad-card-x: 1.15rem;
+		--font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		--font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	}
 
+	* {
+		box-sizing: border-box;
+	}
 	html {
-		background: var(--bg);
-		color: var(--tx);
 		font-size: 16px;
+		-webkit-text-size-adjust: 100%;
+		background: var(--background);
+		color: var(--foreground);
 	}
 	body {
 		margin: 0;
-		font-size: .875rem;
+		font-family: var(--font-sans);
+		font-size: 1rem;
 		line-height: 1.5;
-		font-family: var(--sans);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
 	}
-	h1, h2, h3, h4 {
+	h1, h2, h3, h4, h5, h6 {
 		margin: 0;
-		line-height: 1.3;
-		font-family: var(--sans);
-		font-weight: 700;
-	}
-	code {
-		font-family: var(--mono);
-	}
-
-	main > article {
-		margin: 1rem;
-		padding: .875rem 1.125rem 1.25rem;
-		border: 1px solid var(--ui-2);
-		border-radius: .375rem;
-		background: var(--bg-2);
-	}
-	article > hgroup {
-		padding-bottom: .55rem;
-		margin-bottom: .75rem;
-		border-bottom: 1px solid var(--ui-2);
-	}
-	article > hgroup h1 {
-		font-size: 1.2em;
+		line-height: 1.25;
 		letter-spacing: -.015em;
 	}
-	article > hgroup p {
-		margin: .2em 0 0;
-		font-size: .8em;
-		color: var(--tx-2);
+	code {
+		font-family: var(--font-mono);
 	}
-	article > section {
-		margin-top: .75rem;
-	}
-	article > section > h2 {
-		margin-bottom: .35rem;
-		font-size: .72em;
-		font-weight: 700;
-		letter-spacing: .06em;
-		text-transform: uppercase;
-		color: var(--tx-2);
-	}
-
-	.facility-address-section, .schedule-group-reservation {
-		background: var(--bg-3);
-		padding: .45em .7em;
-		border-radius: .25rem;
-		border: 1px solid var(--ui-2);
-	}
-	.facility-special-hours, .facility-notifications, .schedule-group-schedule-changes {
-		background: var(--ye-bg);
-		padding: .45em .7em;
-		border-radius: .25rem;
-		border: 1px solid var(--ye-ui);
-	}
-	.facility-special-hours .raw-html,
-	.facility-notifications .raw-html,
-	.schedule-group-schedule-changes .raw-html {
-		background: transparent;
-		border-color: transparent;
-		padding-left: 0;
-		padding-right: 0;
-		margin-top: .2em;
-	}
-	.facility-errors {
-		background: var(--re-bg);
-		padding: .45em .7em;
-		border-radius: .25rem;
-		border: 1px solid var(--re-ui);
-	}
-
 	a {
-		color: var(--bl);
+		color: var(--link);
 		text-decoration: none;
 	}
-	a:hover, a:focus {
+	a:hover {
 		text-decoration: underline;
 	}
+	:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+	::selection {
+		background: var(--bg-active);
+		color: var(--fg-active);
+	}
 
+	main {
+		max-width: var(--page-width);
+		margin: 0 auto;
+		padding: 1.25rem var(--page-pad-x) 0;
+	}
+
+	.facility {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 1.35rem;
+		margin: 0 0 1.4rem;
+		padding: .9rem var(--pad-card-x) 0;
+		background: var(--bg-shelf);
+		border: 1px solid var(--border-card);
+		border-radius: var(--r-card);
+		box-shadow: var(--shadow-card);
+	}
+	.facility > * {
+		flex: 0 0 100%;
+		min-width: 0;
+	}
+	.facility-name {
+		font-size: 1.1rem;
+		font-weight: 700;
+		line-height: 1.3;
+		letter-spacing: -.01em;
+	}
+	.facility > hgroup p {
+		margin: .1rem 0 0;
+		font-size: .7rem;
+		color: var(--muted-foreground);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.facility > section > h2,
+	.schedule-group > section > h4 {
+		margin: 0 0 .16rem;
+		font-size: .7rem;
+		font-weight: 600;
+		line-height: 1.4;
+		letter-spacing: .01em;
+		color: var(--muted-foreground);
+	}
+	section.facility-special-hours > h2,
+	section.schedule-group-schedule-changes > h4 {
+		color: var(--warning);
+	}
+	section.facility-notifications > h2 {
+		color: var(--info);
+	}
+	section.facility-errors > h2 {
+		color: var(--error);
+	}
+
+	.facility-address-section {
+		margin: .55rem 0;
+	}
 	address {
 		font-style: normal;
-		font-size: .85em;
+		font-size: .76rem;
 	}
 	address p {
-		margin: .2em 0;
+		margin: .1rem 0;
 	}
 	.facility-url a {
-		font-size: .85em;
 		word-break: break-all;
-		color: var(--tx-2);
 	}
 
+	.facility-special-hours,
+	.facility-notifications,
+	.facility-errors {
+		flex: 1 1 15rem;
+		margin-top: .55rem;
+	}
+	.facility-address-section + section:not(.facility-schedules)::before {
+		content: "";
+		position: absolute;
+		left: var(--pad-card-x);
+		right: var(--pad-card-x);
+		margin-top: -.55rem;
+		border-top: 1px solid var(--border);
+	}
 	.facility-errors ul {
-		margin: .2em 0 0;
-		padding-left: 1em;
-		color: var(--re);
-	}
-	.facility-errors ul li {
-		margin: .05em 0;
-	}
-	.facility-errors ul li::marker {
-		content: "•\00a0";
+		margin: 0;
+		padding-left: 1.15rem;
+		font-size: .75rem;
+		line-height: 1.44;
+		color: var(--error);
 	}
 
 	.raw-html {
-		font-size: .85em;
-		background: var(--bg-3);
-		padding: .4em .65em;
-		border-radius: .25rem;
-		margin-top: .35em;
-		border: 1px solid var(--ui-2);
+		font-size: .76rem;
+		line-height: 1.44;
+		overflow-wrap: break-word;
 	}
-	.raw-html ul, .raw-html ol {
-		margin: .15em 0;
-		padding-left: 1.2em;
-	}
-	.raw-html li {
+	pre.raw-html {
 		margin: 0;
-	}
-	.raw-html li::marker {
-		content: "•\00a0";
+		font-family: inherit;
+		white-space: pre-wrap;
 	}
 	.raw-html p {
-		margin: .2em 0;
+		margin: .16rem 0;
 	}
-	.raw-html h3, .raw-html h4 {
-		font-family: var(--sans);
-		font-size: .85em;
+	.raw-html ul, .raw-html ol {
+		margin: .14rem 0;
+		padding-left: 1.15rem;
+	}
+	.raw-html li {
+		margin: .08rem 0;
+	}
+	.raw-html h1, .raw-html h2, .raw-html h3, .raw-html h4, .raw-html h5, .raw-html h6 {
+		margin: .3rem 0 .12rem;
+		font-size: .75rem;
 		font-weight: 600;
-		margin: .5em 0 .1em;
+		letter-spacing: normal;
+	}
+	.raw-html > :first-child {
+		margin-top: 0;
+	}
+	.raw-html > :last-child {
+		margin-bottom: 0;
 	}
 
+	.facility-schedules {
+		margin-top: .85rem;
+	}
+	.facility-address-section + .facility-schedules {
+		margin-top: .3rem;
+	}
 	.facility-schedules > h2 {
 		display: none;
 	}
-
-	section.schedule-group {
-		margin-top: .5em;
+	.schedule-group {
+		display: flow-root;
+		margin: 0 calc(-1 * var(--pad-card-x));
+		padding: .55rem var(--pad-card-x) 0;
+		background: var(--card);
 	}
-	section.schedule-group + section.schedule-group {
-		margin-top: 1.75em;
+	.facility-schedules > h2 + .schedule-group {
+		padding-top: .95rem;
+		border-top: 1px solid var(--border);
 	}
-	section.schedule-group > h3 {
-		margin-bottom: .45rem;
-		font-size: .95em;
-		font-weight: bold;
-		color: var(--tx);
-		border-bottom: 2px solid var(--ui-2);
-		padding-bottom: .3em;
+	.schedule-group:last-child {
+		padding-bottom: .5rem;
+		border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
 	}
-	section.schedule-group > section > h4 {
-		font-size: .72em;
-		font-weight: 700;
-		letter-spacing: .06em;
-		text-transform: uppercase;
-		color: var(--tx-2);
-		margin-bottom: .25em;
+	.schedule-group > h3 {
+		margin: 0 0 .45rem;
+		padding-bottom: .28rem;
+		border-bottom: 1.5px solid var(--border);
+		font-size: .9rem;
+		font-weight: 600;
+		line-height: 1.35;
 	}
-	section.schedule-group > section {
-		margin-top: .6em;
+	.schedule-group-schedule-changes {
+		margin: .3rem 0 .55rem;
+		padding: .38rem .65rem;
+		background: var(--row-neutral);
+		border-radius: var(--r-control);
 	}
-	section.schedule-group > section > ul {
-		margin: .1em 0 0;
-		padding-left: 0;
-		font-size: .85em;
+	.schedule-group-reservation {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: .15rem .75rem;
+		margin: .3rem 0 .55rem;
+		font-size: .73rem;
+	}
+	section.schedule-group-reservation > h4 {
+		margin: 0;
+	}
+	.schedule-group-reservation ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .15rem .75rem;
+		margin: 0;
+		padding: 0;
 		list-style: none;
 	}
-	section.schedule-group > section > ul li {
-		margin: 0;
+	.schedule-group-resvlink {
+		font-weight: 500;
+	}
+	.schedule-group-resvlink::after {
+		content: "\2197";
+		margin-left: .2em;
+		font-size: .85em;
+		opacity: .7;
+	}
+	.schedule-group-noresv {
+		margin: .3rem 0 .55rem;
+		font-size: .73rem;
+		color: var(--muted-foreground);
 	}
 
 	.table-wrap {
 		overflow-x: auto;
-		margin-top: .65em;
+		margin: .55rem 0;
 	}
-
-	table {
+	table.schedule {
 		table-layout: fixed;
 		border-collapse: collapse;
 		min-width: 100%;
-		font-size: .8em;
-		font-family: var(--sans);
+		font-size: .7rem;
 		font-variant-numeric: tabular-nums;
 	}
-	table caption {
+	table.schedule caption {
+		padding: .2rem 0 .38rem;
 		text-align: left;
-		font-weight: bold;
-		padding: .25em .1em .4em;
-		font-size: 1.1em;
-		color: var(--tx);
+		font-weight: 600;
 	}
-	table th, table td {
+	table.schedule caption .schedule-date {
+		font-weight: 400;
+		color: var(--muted-foreground);
+	}
+	table.schedule th, table.schedule td {
+		padding: .32rem .48rem;
+		border: 1px solid var(--border);
+		line-height: 1.45;
 		vertical-align: top;
-		border: 1px solid var(--ui-2);
-		padding: .25em .4em;
 	}
-	table th {
-		font-weight: bold;
-	}
-	table thead th {
-		background: var(--bg-3);
-		font-size: .9em;
+	table.schedule thead th {
+		min-width: 5.5em;
+		background: var(--bg-shelf);
+		font-weight: 600;
 		text-align: center;
 	}
-	table tbody th {
+	table.schedule tbody th {
+		min-width: 7.5em;
+		max-width: 11em;
+		background: var(--row-neutral);
+		font-weight: 600;
 		text-align: left;
 		vertical-align: middle;
-		width: 9rem;
-		min-width: 7rem;
-		max-width: 9rem;
 		word-break: break-word;
-		background: var(--bg-2);
 	}
-	table td {
+	table.schedule td {
+		background: var(--card);
 		text-align: center;
 	}
-	table td > span {
+	table.schedule td > span {
 		display: block;
 		white-space: nowrap;
 	}
 
 	footer {
-		margin: 1rem;
-		text-align: center;
-		font-size: .75em;
-		color: var(--tx-2);
+		margin-top: 3rem;
+		padding: 1.25rem max(var(--page-pad-x), calc((100% - var(--page-width)) / 2 + var(--page-pad-x))) 2rem;
+		border-top: 1px solid var(--border);
+		font-size: .75rem;
+		color: var(--muted-foreground);
 	}
 	footer p {
-		margin: .15em 0;
+		margin: .15rem 0;
 	}
 
 	@media not print {
-		table.schedule-past, table.schedule-future { opacity: .35; }
-		table.schedule-past caption::after { content: " (past)"; font-weight: normal; }
-		table.schedule-future caption::after { content: " (future)"; font-weight: normal; }
+		table.schedule-past, table.schedule-future { opacity: .45; }
+		table.schedule-past caption::after, table.schedule-future caption::after { font-weight: 400; color: var(--muted-foreground); }
+		table.schedule-past caption::after { content: " (past)"; }
+		table.schedule-future caption::after { content: " (future)"; }
+	}
+	@media print {
+		.facility { box-shadow: none; }
+		table.schedule, table.schedule tr { break-inside: avoid; }
 	}
 
 	.activity-reservation-required,
 	.activity-reservation-required-maybe {
 		display: inline-block;
+		margin-left: 2px;
+		padding: 1px 4px;
 		border-radius: 3px;
-		width: 14px;
-		text-align: center;
-		overflow: hidden;
-		vertical-align: middle;
-		padding: 1px;
-		line-height: 1;
 		font-size: 0;
+		line-height: 1.1;
+		vertical-align: middle;
 		white-space: nowrap;
 	}
 	.activity-reservation-required::after,
 	.activity-reservation-required-maybe::after {
-		font-size: 9px;
+		font-size: .6rem;
 		font-weight: 700;
 	}
 	.activity-reservation-required {
-		background: var(--bl-bg);
-		color: var(--bl);
+		background: var(--bg-active);
+		color: var(--fg-active);
 	}
 	.activity-reservation-required::after {
-		content: 'R';
+		content: "R";
 	}
 	.activity-reservation-required-maybe {
-		background: var(--bg-3);
-		color: var(--tx-2);
+		border: 1px solid var(--border);
+		background: var(--bg-subtle);
+		color: var(--muted-foreground);
 	}
 	.activity-reservation-required-maybe::after {
-		content: 'R?';
+		content: "R?";
 	}
 `
 
