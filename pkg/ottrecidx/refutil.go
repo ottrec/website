@@ -165,6 +165,12 @@ func (ref ScheduleRef) ComputeEffectiveDateRange() (er schema.DateRange, ok bool
 
 	var hadExplicitFromOrToYear bool
 
+	// the month and day each side should end up with (see below)
+	var (
+		wantFromMonth, wantToMonth time.Month
+		wantFromDay, wantToDay     int // wantToDay is zero for the last day of the month
+	)
+
 	// parse the from date
 	if x := r.From; !x.IsZero() {
 		var (
@@ -213,6 +219,10 @@ func (ref ScheduleRef) ComputeEffectiveDateRange() (er schema.DateRange, ok bool
 		if !dayOK {
 			day, dayOK = 1, true
 		}
+		// the day might not exist in an assumed year (i.e., february 29), so
+		// use the last day of the month until the year is final
+		wantFromMonth, wantFromDay = month, day
+		day = min(day, daysInMonth(year, month))
 		// compute the date
 		er.From = schema.MakeDate(year, month, day, weekday(year, month, day, TZ))
 	} else {
@@ -250,26 +260,38 @@ func (ref ScheduleRef) ComputeEffectiveDateRange() (er schema.DateRange, ok bool
 				}
 				year, yearOK = scheduleDate.Year(), true
 			}
-			// if the year is the same as the from one (or the schedule one if
-			// no from), and the month is in the past, increase the year (we
-			// don't want to be too general about this and just check if from is
-			// after to as that could allow typos)
+			// if the year is the same as the from one, and the month is in the
+			// past, increase the year (we don't want to be too general about
+			// this and just check if from is after to as that could allow
+			// typos)
 			if !er.From.IsZero() && expectOK(er.From.Year()) == year {
 				if month < expectOK(er.From.Month()) {
 					year++
 				}
 			} else if !scheduleDate.IsZero() && scheduleDate.Year() == year {
-				if month < scheduleDate.Month() {
-					year++
+				// if there's no from, use the first year where it isn't more
+				// than a number of days in the past (same as the threshold for
+				// keeping an ended schedule in the past below)
+				for year = scheduleDate.In(TZ).Year() - 1; ; year++ {
+					d := daysInMonth(year, month)
+					if dayOK {
+						d = min(d, day)
+					}
+					if threshold := 35; scheduleDate.Sub(time.Date(year, month, d, 0, 0, 0, 0, TZ)) < time.Duration(threshold)*24*time.Hour {
+						break
+					}
 				}
 			}
 		} else {
 			hadExplicitFromOrToYear = true
 		}
+		// same as for the from date (and the month might be the from one)
+		wantToMonth, wantToDay = month, day
 		// if there's no day set, use the last day of the month
 		if !dayOK {
 			day, dayOK = daysInMonth(year, month), true
 		}
+		day = min(day, daysInMonth(year, month))
 		// compute the date
 		er.To = schema.MakeDate(year, month, day, weekday(year, month, day, TZ))
 	} else {
@@ -320,6 +342,10 @@ func (ref ScheduleRef) ComputeEffectiveDateRange() (er schema.DateRange, ok bool
 					}
 				}
 			}
+		} else if to.IsZero() && from.Sub(scheduleDate) >= 6*30*24*time.Hour {
+			// an open range starting further in the future than that threshold
+			// (i.e., the schedule year is the one after it started)
+			from = from.AddDate(-1, 0, 0)
 		}
 	}
 
@@ -348,6 +374,22 @@ func (ref ScheduleRef) ComputeEffectiveDateRange() (er schema.DateRange, ok bool
 			if threshold := 35; scheduleDate.Sub(to.AddDate(-1, 0, 0)) < time.Duration(threshold)*24*time.Hour {
 				from, to = from.AddDate(-1, 0, 0), to.AddDate(-1, 0, 0)
 			}
+		}
+	}
+
+	// now that the years are final, use the actual days, and skip the range if
+	// one doesn't exist in its year
+	if !er.From.IsZero() {
+		if from = time.Date(from.Year(), wantFromMonth, wantFromDay, 0, 0, 0, 0, TZ); from.Day() != wantFromDay {
+			return schema.DateRange{From: -1, To: -1}, false
+		}
+	}
+	if !er.To.IsZero() {
+		if wantToDay == 0 {
+			wantToDay = daysInMonth(to.Year(), wantToMonth)
+		}
+		if to = time.Date(to.Year(), wantToMonth, wantToDay, 0, 0, 0, 0, TZ); to.Day() != wantToDay {
+			return schema.DateRange{From: -1, To: -1}, false
 		}
 	}
 
@@ -462,30 +504,45 @@ func (ref ScheduleRef) SingleDayDate(i int) (schema.Date, bool) {
 	year, hasYear := d.Year()
 	if !hasYear {
 		if er, ok := ref.ComputeEffectiveDateRange(); ok {
-			if er.From.IsZero() || er.To.IsZero() || expectOK(er.From.Year()) == expectOK(er.To.Year()) {
-				// assume whichever year we have
-				if er.From.IsZero() {
-					year, hasYear = expectOK(er.To.Year()), true
-				} else {
-					year, hasYear = expectOK(er.From.Year()), true
-				}
-			} else {
-				// expectOK is fine since we already checked for IsZero and ComputeEffectiveDateRange returns full dates
-				fromYear, fromMonth, fromDay := expectOK(er.From.Year()), expectOK(er.From.Month()), expectOK(er.From.Day())
-				toYear, toMonth, toDay := expectOK(er.To.Year()), expectOK(er.To.Month()), expectOK(er.To.Day())
-				if fromYear+1 == toYear {
-					// assume the from year if we're not before that date, otherwise the to year, as long as it's one more than the from year
-					// and we're not after the to date (the to date itself is in the to year)
-					if (month < fromMonth || (month == fromMonth && day < fromDay)) && (month < toMonth || (month == toMonth && day <= toDay)) {
-						year, hasYear = fromYear+1, true
-					} else {
-						year, hasYear = fromYear, true
+			// expectOK is fine since ComputeEffectiveDateRange returns full
+			// dates (the time is zero for an open side)
+			from, to := expectOK(er.From.GoTime(time.UTC)), expectOK(er.To.GoTime(time.UTC))
+			fromYear, toYear := from.Year(), to.Year()
+			if er.From.IsZero() {
+				fromYear = toYear
+			}
+			if er.To.IsZero() {
+				toYear = fromYear
+			}
+			// as long as the range is within two consecutive years, assume the
+			// first year which puts the date in the range, otherwise the one
+			// which puts it nearest to the range, trying the years of the range
+			// before the ones next to them (for an open range, this is the
+			// distance to the side it has, even for a date in the range, since
+			// we don't know how far the open side goes), but only if the date
+			// exists in a year of the range (i.e., february 29)
+			if toYear-fromYear <= 1 && day <= max(daysInMonth(fromYear, month), daysInMonth(toYear, month)) {
+				var nearest time.Duration
+				for _, y := range []int{fromYear, toYear, fromYear - 1, toYear + 1} {
+					t := time.Date(y, month, day, 0, 0, 0, 0, time.UTC)
+					if t.Day() != day {
+						continue // doesn't exist in this year (i.e., february 29)
+					}
+					var dist time.Duration
+					switch {
+					case er.To.IsZero() || (!er.From.IsZero() && t.Before(from)):
+						dist = abs(from.Sub(t))
+					case er.From.IsZero() || t.After(to):
+						dist = abs(t.Sub(to))
+					}
+					if !hasYear || dist < nearest {
+						year, hasYear, nearest = y, true, dist
 					}
 				}
 			}
 		}
 	}
-	if !hasYear {
+	if !hasYear || day > daysInMonth(year, month) {
 		return -1, false
 	}
 

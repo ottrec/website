@@ -12,7 +12,7 @@ import (
 func TestComputeEffectiveDateRange(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
-		now      string // scrape time, default 2026-06-01, "none" for none, "other-facility-has-one" to only have it on a separate facility
+		now      string // scrape time (optionally with hh:mm), default 2026-06-01, "none" for none, "other-facility-has-one" to only have it on a separate facility
 		date     string
 		from, to int32   // scraped (MMDDW), 0 if open
 		unset    bool    // range not parsed
@@ -101,6 +101,24 @@ func TestComputeEffectiveDateRange(t *testing.T) {
 		{"misc/to-invalid", "", "October 7 to June 38", 10_07_0, 6_38_0, false, nil, false, 0, 0},
 		{"misc/from-no-day-year-from-to", "", "October to March 10, 2026", 10_00_0, 2026_03_10_0, false, nil, true, 2025_10_01_4, 2026_03_10_3},
 		{"misc/shifts-forward-open-ended", "2026-12-01", "starting February 1", 2_01_0, 0, false, nil, true, 2027_02_01_2, 0}, // range with no to, but a potentially future from, always is in the future
+
+		// open ranges across a year or month
+		{"open/starting-after-new-year", "2027-01-02", "starting December 21", 12_21_0, 0, false, nil, true, 2026_12_21_2, 0},                // should not jump after new year
+		{"open/starting-evening-before-new-year", "2026-12-31 20:07", "starting December 21", 12_21_0, 0, false, nil, true, 2026_12_21_2, 0}, // ^ (already the next year in utc)
+		{"open/starting-season-after-new-year", "2027-01-02", "starting September 8", 9_08_0, 0, false, nil, true, 2026_09_08_3, 0},          // ^
+		{"open/until-day-after", "2026-07-01", "until June 30", 0, 6_30_0, false, nil, true, 0, 2026_06_30_3},                                // should not jump after schedule end before removal
+		{"open/until-evening-of-last-day", "2026-06-30 20:07", "until June 30", 0, 6_30_0, false, nil, true, 0, 2026_06_30_3},                // ^ (already the next month in utc)
+		{"open/until-month-after", "2026-08-03", "until June 30", 0, 6_30_0, false, nil, true, 0, 2026_06_30_3},                              // ^
+		{"open/until-after-new-year", "2027-01-02", "until December 21", 0, 12_21_0, false, nil, true, 0, 2026_12_21_2},                      // ^
+
+		// february 29 may not exist in an assumed year
+		{"leap/to-added-early", "2027-12-15", "January 8 to February 29", 1_08_0, 2_29_0, false, nil, true, 2028_01_08_7, 2028_02_29_3},
+		{"leap/to-during", "2028-01-15", "December 27 to February 29", 12_27_0, 2_29_0, false, nil, true, 2027_12_27_2, 2028_02_29_3},
+		{"leap/to-season", "2028-02-10", "September 5 to February 29", 9_05_0, 2_29_0, false, nil, true, 2027_09_05_1, 2028_02_29_3},
+		{"leap/from-added-early", "2027-12-15", "February 29 to March 12", 2_29_0, 3_12_0, false, nil, true, 2028_02_29_3, 2028_03_12_1},
+		{"leap/not-a-leap-year", "2027-02-20", "February 22 to 29", 2_22_0, 2_29_0, false, nil, false, 0, 0},
+		{"leap/open-not-a-leap-year", "2029-01-10", "starting February 29", 2_29_0, 0, false, nil, false, 0, 0},
+		{"invalid/to-day-not-in-from-month", "", "February 20 to 30", 2_20_0, 300 /* day 30, no month */, false, nil, false, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var pb []byte
@@ -127,7 +145,9 @@ func TestComputeEffectiveDateRange(t *testing.T) {
 				if tc.now != "" && tc.now != "none" && tc.now != "other-facility-has-one" {
 					var err error
 					if now, err = time.ParseInLocation(time.DateOnly, tc.now, TZ); err != nil {
-						panic(err)
+						if now, err = time.ParseInLocation(time.DateOnly+" 15:04", tc.now, TZ); err != nil {
+							panic(err)
+						}
 					}
 				}
 				if tc.now != "none" && tc.now != "other-facility-has-one" {
@@ -201,6 +221,20 @@ func TestSingleDayDate(t *testing.T) {
 
 		{"long/from-side", "2026-01-08", "September 1 to June 17", 9_01_0, 6_17_0, false, []int32{9_01_2, 12_25_5}, []schema.Date{2025_09_01_2, 2025_12_25_5}},
 		{"long/to-side", "2026-01-08", "September 1 to June 17", 9_01_0, 6_17_0, false, []int32{1_05_2, 6_16_3, 6_17_4}, []schema.Date{2026_01_05_2, 2026_06_16_3, 2026_06_17_4}},
+
+		// use the year of the closest side for columns out of the declared date range
+		{"outside/after-same-year", "2026-12-15", "December 21 to 31", 12_21_0, 12_31_0, false, []int32{12_31_5, 1_01_6}, []schema.Date{2026_12_31_5, 2027_01_01_6}},
+		{"outside/before-same-year", "2026-12-15", "January 2 to 8", 1_02_0, 1_08_0, false, []int32{12_31_5, 1_02_7}, []schema.Date{2026_12_31_5, 2027_01_02_7}},
+		{"outside/after-new-year", "2026-12-10", "December 29 to January 2", 12_29_0, 1_02_0, false, []int32{12_20_1, 12_29_3, 1_02_7, 1_04_2}, []schema.Date{2026_12_20_1, 2026_12_29_3, 2027_01_02_7, 2027_01_04_2}},
+		{"outside/before-new-year", "2026-12-10", "December 29 to January 4", 12_29_0, 1_04_0, false, []int32{12_20_1, 1_06_4}, []schema.Date{2026_12_20_1, 2027_01_06_4}},
+		{"outside/before-until", "2026-12-15", "until January 5", 0, 1_05_0, false, []int32{12_30_4, 1_05_3, 1_06_4}, []schema.Date{2026_12_30_4, 2027_01_05_3, 2027_01_06_4}},
+		{"outside/after-starting", "2026-12-15", "starting December 21", 12_21_0, 0, false, []int32{12_20_1, 12_21_2, 1_02_7}, []schema.Date{2026_12_20_1, 2026_12_21_2, 2027_01_02_7}},
+
+		// february 29 doesn't exist in every year
+		{"leap/in-year", "2028-02-20", "February 22 to March 1", 2_22_0, 3_01_0, false, []int32{2_28_2, 2_29_3}, []schema.Date{2028_02_28_2, 2028_02_29_3}},
+		{"leap/in-to-year", "2028-01-15", "December 27 to February 29", 12_27_0, 2_29_0, false, []int32{12_27_2, 2_29_3}, []schema.Date{2027_12_27_2, 2028_02_29_3}},
+		{"leap/next-year", "2027-02-20", "February 22 to March 1", 2_22_0, 3_01_0, false, []int32{2_28_1, 2_29_2}, []schema.Date{2027_02_28_1, 0}}, // not in a year of the range, even though it's in the one after
+		{"leap/no-year", "2026-02-20", "February 22 to March 1", 2_22_0, 3_01_0, false, []int32{2_28_7, 2_29_1}, []schema.Date{2026_02_28_7, 0}},   // not in any year next to the range either
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var sch schema.Schedule_builder
