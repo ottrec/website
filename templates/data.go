@@ -116,7 +116,7 @@ func dataDatasetLD(base string, updated time.Time) any {
 		Creator: thing{
 			Type: "Person",
 			Name: "Patrick Gaskin",
-			URL:  "https://github.com/pgaskin",
+			URL:  "https://pgaskin.net",
 		},
 		IsBasedOn:        "https://ottawa.ca/en/recreation-and-parks",
 		License:          base + "#license",
