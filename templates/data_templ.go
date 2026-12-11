@@ -139,7 +139,7 @@ func dataFooter() templ.Component {
 			templ_7745c5c3_Var5 = templ.NopComponent
 		}
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<footer class=\"site-footer\"><div class=\"site-footer-inner\"><p>© 2025–2026 Patrick Gaskin.</p><nav aria-label=\"Footer\"><ul><li><a href=\"https://ottrec.ca/\">ottrec.ca</a></li><li><a href=\"/#license\">License</a></li><li><a href=\"https://github.com/ottrec/scraper\">GitHub</a></li><li><a href=\"https://github.com/ottrec/scraper/issues/new\">Report an issue</a></li></ul></nav></div></footer>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<footer class=\"site-footer\"><div class=\"site-footer-inner\"><p>© 2025–2026 <a href=\"https://pgaskin.net\">Patrick Gaskin</a>.</p><nav aria-label=\"Footer\"><ul><li><a href=\"https://ottrec.ca/\">ottrec.ca</a></li><li><a href=\"/#license\">License</a></li><li><a href=\"https://github.com/ottrec/scraper\">GitHub</a></li><li><a href=\"https://github.com/ottrec/scraper/issues/new\">Report an issue</a></li></ul></nav></div></footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
