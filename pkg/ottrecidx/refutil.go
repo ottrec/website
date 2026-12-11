@@ -475,7 +475,8 @@ func (ref ScheduleRef) SingleDayDate(i int) (schema.Date, bool) {
 				toYear, toMonth, toDay := expectOK(er.To.Year()), expectOK(er.To.Month()), expectOK(er.To.Day())
 				if fromYear+1 == toYear {
 					// assume the from year if we're not before that date, otherwise the to year, as long as it's one more than the from year
-					if (month < fromMonth || (month == fromMonth && day < fromDay)) && (month < toMonth || (month == toMonth && day < toDay)) {
+					// and we're not after the to date (the to date itself is in the to year)
+					if (month < fromMonth || (month == fromMonth && day < fromDay)) && (month < toMonth || (month == toMonth && day <= toDay)) {
 						year, hasYear = fromYear+1, true
 					} else {
 						year, hasYear = fromYear, true

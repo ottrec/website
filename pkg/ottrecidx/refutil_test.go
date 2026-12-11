@@ -177,3 +177,86 @@ func TestComputeEffectiveDateRange(t *testing.T) {
 		})
 	}
 }
+
+func TestSingleDayDate(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		now      string  // scrape time
+		date     string  // caption date text
+		from, to int32   // scraped range, 0 if open
+		unset    bool    // range not parsed
+		days     []int32 // schedule table days, 0 if a weekday-only column
+
+		exp []schema.Date // per column, 0 if not a single date
+	}{
+		{"same-year", "2026-03-01", "March 16 to 22", 3_16_0, 3_22_0, false, []int32{3_16_2, 3_17_3, 3_22_1}, []schema.Date{2026_03_16_2, 2026_03_17_3, 2026_03_22_1}},
+		{"weekday-columns", "2026-03-01", "March 16 to 22", 3_16_0, 3_22_0, false, []int32{2, 3}, []schema.Date{0, 0}},
+		{"explicit-year-column", "2026-03-01", "March 16 to 22", 3_16_0, 3_22_0, false, []int32{2027_03_16_3}, []schema.Date{2027_03_16_3}},
+
+		{"new-year/before", "2026-12-10", "December 28 to January 3", 12_28_0, 1_03_0, false, []int32{12_28_2, 12_31_5, 1_01_6, 1_02_7, 1_03_1}, []schema.Date{2026_12_28_2, 2026_12_31_5, 2027_01_01_6, 2027_01_02_7, 2027_01_03_1}},
+		{"new-year/during", "2027-01-02", "December 28 to January 3", 12_28_0, 1_03_0, false, []int32{12_28_2, 1_03_1}, []schema.Date{2026_12_28_2, 2027_01_03_1}},
+		{"new-year/explicit-years", "2026-12-10", "December 26, 2026 to January 3, 2027", 2026_12_26_0, 2027_01_03_0, false, []int32{12_26_7, 1_02_7, 1_03_1}, []schema.Date{2026_12_26_7, 2027_01_02_7, 2027_01_03_1}},
+		{"new-year/to-day-only", "2026-12-10", "December 31 to January 1", 12_31_0, 1_01_0, false, []int32{12_31_5, 1_01_6}, []schema.Date{2026_12_31_5, 2027_01_01_6}},
+		{"new-year/headers-only", "2026-12-10", "", 0, 0, true, []int32{12_30_4, 12_31_5, 1_01_6}, []schema.Date{2026_12_30_4, 2026_12_31_5, 2027_01_01_6}},
+
+		{"long/from-side", "2026-01-08", "September 1 to June 17", 9_01_0, 6_17_0, false, []int32{9_01_2, 12_25_5}, []schema.Date{2025_09_01_2, 2025_12_25_5}},
+		{"long/to-side", "2026-01-08", "September 1 to June 17", 9_01_0, 6_17_0, false, []int32{1_05_2, 6_16_3, 6_17_4}, []schema.Date{2026_01_05_2, 2026_06_16_3, 2026_06_17_4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sch schema.Schedule_builder
+			sch.Caption = "Test Facility - test - " + tc.date
+			sch.XDate = tc.date
+			if !tc.unset {
+				sch.XFrom = new(tc.from)
+				sch.XTo = new(tc.to)
+			}
+			for _, d := range tc.days {
+				sch.Days = append(sch.Days, schema.Date(d).String())
+				sch.XDaydates = append(sch.XDaydates, d)
+			}
+
+			var grp schema.ScheduleGroup_builder
+			grp.Label = "test"
+			grp.Schedules = []*schema.Schedule{sch.Build()}
+
+			now, err := time.ParseInLocation(time.DateOnly, tc.now, TZ)
+			if err != nil {
+				panic(err)
+			}
+			var src schema.Source_builder
+			src.XDate = timestamppb.New(now)
+
+			var fac schema.Facility_builder
+			fac.Name = "Test Facility"
+			fac.Source = src.Build()
+			fac.ScheduleGroups = []*schema.ScheduleGroup{grp.Build()}
+
+			var data schema.Data_builder
+			data.Facilities = []*schema.Facility{fac.Build()}
+			pb, err := proto.Marshal(data.Build())
+			if err != nil {
+				panic(err)
+			}
+
+			idx, err := new(Indexer).Load(pb)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for ref := range idx.Data().Schedules() {
+				if n := ref.NumDays(); n != len(tc.exp) {
+					t.Fatalf("NumDays = %d, want %d", n, len(tc.exp))
+				}
+				for i, exp := range tc.exp {
+					d, ok := ref.SingleDayDate(i)
+					if ok != (exp != 0) {
+						t.Errorf("column %d (%d): ok = %v (%d), want %v", i, tc.days[i], ok, d, exp != 0)
+						continue
+					}
+					if ok && d != exp {
+						t.Errorf("column %d (%d) = %d (%s), want %d", i, tc.days[i], d, d, exp)
+					}
+				}
+			}
+		})
+	}
+}
