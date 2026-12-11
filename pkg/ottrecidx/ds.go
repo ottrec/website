@@ -548,6 +548,7 @@ func (dst bitmap[T]) Prev(i T) (T, bool) {
 	blkStart := int(i >> 6)
 	if blkStart >= len(dst.kb) {
 		blkStart = len(dst.kb) - 1
+		i = T(blkStart<<6) + 63 // all bits in the last block are in range
 	}
 	for blkAt := blkStart; blkAt >= 0; blkAt-- {
 		blk := dst.kb[blkAt]

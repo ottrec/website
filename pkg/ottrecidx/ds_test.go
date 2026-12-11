@@ -267,6 +267,9 @@ func TestBitmap(t *testing.T) {
 			{200, 200, true},
 			{201, 200, true},
 			{300, 200, true},
+			{256, 200, true}, // past the last block
+			{257, 200, true},
+			{320, 200, true},
 		} {
 			v, ok := b.Prev(tc.i)
 			if ok != tc.wantOK || (ok && v != tc.wantV) {
