@@ -42,7 +42,9 @@
     /* surfaces */
     --background:          light-dark(#F6F6F3, #121210);
     --card:                light-dark(#FFFFFF, #1A1A18);
-    --bg-header:           light-dark(rgba(255, 255, 255, .96), rgba(24, 24, 22, .94));
+    --bg-header:           light-dark(rgba(229, 229, 222, .96), rgba(22, 22, 20, .94)); /* light: a step darker than --bg-shelf; dark: --bg-shelf */
+    --bg-header-hover:     light-dark(#CECEC6, #2E2E2A);
+    --bg-header-active:    light-dark(#D3D3CB, #2A2A26);
     --bg-shelf:            light-dark(#F1F1EC, #161614);
     --bg-tray:             light-dark(#E7E7E0, #20201D);
     --bg-tabstrip:         light-dark(rgba(240, 240, 235, .96), rgba(20, 20, 18, .96));
@@ -352,13 +354,13 @@ pre {
 
         &:hover {
             color: var(--foreground);
-            background: var(--bg-hover);
+            background: var(--bg-header-hover);
             text-decoration: none;
         }
         &.active {
             color: var(--foreground);
             font-weight: 600;
-            background: var(--bg-nav-active);
+            background: var(--bg-header-active);
         }
     }
 }
@@ -401,7 +403,7 @@ pre {
     transition: background-color 120ms ease, color 120ms ease;
 
     &:hover {
-        background: var(--bg-hover);
+        background: var(--bg-header-hover);
         color: var(--foreground);
     }
     .icon {
