@@ -20,6 +20,7 @@ import (
 
 //go:generate go tool templ fmt .
 //go:generate go tool templ generate -include-version=false
+//go:generate go run todayflags_gen.go
 
 // TODO: refactor
 

@@ -3,30 +3,10 @@ import {quickTarget, type QuickTarget} from './quickfilter'
 
 // Decoder for the /today data island (templates/todayview.go todayIsland):
 // the week's sessions with interned facility, group, activity, time label,
-// and qualifier tables.
+// and qualifier tables, plus the status tone and indicators the server
+// resolved for each flags value.
 
-/** Session flags (todayF* in templates/todayview.go). */
-export const F = {
-	CANCELLED: 1 << 0,
-	SCOPE_CANCELLED: 1 << 1,
-	SEE_SCHEDULE: 1 << 2,
-	HOLIDAY: 1 << 3,
-	CHANGES: 1 << 4,
-	TIME_CHANGED: 1 << 5,
-	ADDED: 1 << 6,
-	NOTICE: 1 << 7,
-	INCOMPLETE: 1 << 8,
-	RESV_REQ: 1 << 9,
-	RESV_MAYBE: 1 << 10,
-	OTHER_CHANGES: 1 << 11,
-	FIXED: 1 << 12,
-	ADDED_UNCERTAIN: 1 << 13,
-	WEIGHT_CARDIO: 1 << 14,
-	SQUASH: 1 << 15,
-} as const
-
-/** Flags that make a chronological row red. */
-export const F_RED = F.CANCELLED | F.SCOPE_CANCELLED | F.SEE_SCHEDULE | F.HOLIDAY
+export {F} from './todayflags'
 
 interface Island {
 	v: number
@@ -41,6 +21,16 @@ interface Island {
 	t: string[]
 	q: string[]
 	d: [string, number[][]][]
+	i: [string, string, string, number?][]
+	r: [number, string, number[], number[]][]
+}
+
+/** Indicator is a labeled status pill on a session (todayIndicator). */
+export interface Indicator {
+	cls: string
+	label: string
+	title: string
+	external: boolean // links to the official page instead of the details
 }
 
 export interface Facility {
@@ -60,7 +50,14 @@ export interface Group {
 	title: string
 }
 
-export interface Session {
+/** Status is the row tone and indicators of a flags value (todayRowTone, todayIndicators). */
+interface Status {
+	tone: string           // err, warn, ok, or ''
+	primary: Indicator[]   // status pills after the activity
+	secondary: Indicator[] // status pills at the end of the row
+}
+
+export interface Session extends Status {
 	day: number
 	idx: number
 	start: number
@@ -118,6 +115,11 @@ export function decodeTodayData(id: string): TodayData {
 		idx, slug, name, region, sector: is.s[sector] || '', src, address,
 	}))
 	const groups: Group[] = is.g.map(([fac, key, title], idx) => ({idx, fac: facs[fac]!, key, title}))
+	const inds: Indicator[] = is.i.map(([cls, label, title, external]) => ({cls, label, title, external: !!external}))
+	const plain: Status = {tone: '', primary: [], secondary: []}
+	const status = new Map<number, Status>()
+	for (const [flags, tone, primary, secondary] of is.r)
+		status.set(flags, {tone, primary: primary.map((i) => inds[i]!), secondary: secondary.map((i) => inds[i]!)})
 	const all: Session[] = []
 	const days: Day[] = is.d.map(([date, rows], dayIdx) => {
 		const p = dateParts(date)
@@ -134,6 +136,7 @@ export function decodeTodayData(id: string): TodayData {
 				group,
 				fac: group.fac,
 				flags: r[5]!,
+				...(status.get(r[5]!) ?? plain),
 				cats: r[6]!,
 				qual: is.q[r[7] ?? 0] || '',
 				oldTime: r[8] ? is.t[r[8] - 1]! : '',

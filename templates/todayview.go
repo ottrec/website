@@ -14,7 +14,8 @@ import (
 	"github.com/a-h/templ"
 )
 
-// Session flags in the /today data island (mirrored in static/todaydata.ts).
+// Session flags in the /today data island. static/todayflags.ts is generated
+// from this block (go generate ./templates).
 const (
 	todayFCancelled = 1 << iota
 	todayFScopeCancelled
@@ -101,6 +102,8 @@ type todayIsland struct {
 	T  []string   `json:"t"`  // clock range labels
 	Q  []string   `json:"q"`  // date range qualifiers ("" first)
 	D  [][]any    `json:"d"`  // days: [date, sessions]; session: [start, end, time, activity, group, flags, cats, qual?, old time + 1?]
+	I  [][]any    `json:"i"`  // indicators: [class, label, title, external?]
+	R  [][]any    `json:"r"`  // row status for each flags value having one: [flags, tone, primary indicators, secondary indicators]
 }
 
 // todayIndex is the island plus the lookups the server-rendered view needs.
@@ -152,6 +155,25 @@ func buildTodayIndex(feed todayFeed) todayIndex {
 	is.A, is.T, is.G = []string{}, []string{}, [][]any{}
 	is.Q = []string{""}
 	quals[""] = 0
+	is.I, is.R = [][]any{}, [][]any{}
+	inds, seen := map[todayIndicator]int{}, map[int]bool{}
+	indexes := func(list []todayIndicator) []int {
+		out := []int{}
+		for _, ind := range list {
+			i, ok := inds[ind]
+			if !ok {
+				i = len(is.I)
+				inds[ind] = i
+				row := []any{ind.Class, ind.Label, ind.Title}
+				if ind.External {
+					row = append(row, 1)
+				}
+				is.I = append(is.I, row)
+			}
+			out = append(out, i)
+		}
+		return out
+	}
 	for _, d := range feed.Days {
 		ss := [][]int{}
 		for _, h := range d.Hours {
@@ -164,11 +186,19 @@ func buildTodayIndex(feed todayFeed) todayIndex {
 					groups[gk] = gi
 					is.G = append(is.G, []any{fi, s.GroupKey, s.GroupTitle})
 				}
+				f := todayFlags(s)
+				if !seen[f] {
+					seen[f] = true
+					tone := todayRowTone(f)
+					if primary, secondary := todayIndicators(f); tone != "" || len(primary) > 0 || len(secondary) > 0 {
+						is.R = append(is.R, []any{f, tone, indexes(primary), indexes(secondary)})
+					}
+				}
 				row := []int{
 					s.Start, s.End,
 					intern(&is.T, times, s.Time),
 					intern(&is.A, acts, s.Activity),
-					gi, todayFlags(s), s.Cats,
+					gi, f, s.Cats,
 					intern(&is.Q, quals, s.Qual),
 					0,
 				}
@@ -834,7 +864,11 @@ func todayDayHeading(d todayFeedDay) string {
 
 // buildTodayView builds the server-rendered page state.
 func buildTodayView(params WebsiteTodayParams) todayView {
-	feed := buildTodayFeed(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), timeNow())
+	return buildTodayViewFeed(params, buildTodayFeed(params.Filtered, params.Enrich, MapFacilitySlugger(params.Data), timeNow()))
+}
+
+// buildTodayViewFeed is buildTodayView for an already built feed.
+func buildTodayViewFeed(params WebsiteTodayParams, feed todayFeed) todayView {
 	ix := buildTodayIndex(feed)
 	st := parseTodayState(params.URL, feed, ix)
 	if params.Advanced {
@@ -1222,8 +1256,8 @@ type todayIndicator struct {
 
 // todayIndicators returns the row's primary (after the activity) and
 // secondary (at the end of the row) status pills, following the indicator
-// blocks and precedence of the session warnings. Mirrored by indicators in
-// static/todayrender.ts.
+// blocks and precedence of the session warnings. The island carries them for
+// the client (todayIsland.I and R).
 func todayIndicators(f int) (primary, secondary []todayIndicator) {
 	if f&todayFAdded != 0 {
 		if f&todayFAddedUncertain != 0 {
@@ -1261,15 +1295,16 @@ func todayIndicators(f int) (primary, secondary []todayIndicator) {
 	return
 }
 
-// todayRowTone returns the chronological row's status class.
+// todayRowTone returns the row's status tone (err, warn, ok, or ""), the
+// suffix of its cr-* class.
 func todayRowTone(f int) string {
 	switch {
 	case f&(todayFCancelled|todayFScopeCancelled|todayFSeeSchedule|todayFHoliday) != 0:
-		return "cr-err"
+		return "err"
 	case f&todayFChanges != 0:
-		return "cr-warn"
+		return "warn"
 	case f&(todayFAdded|todayFTimeChanged) != 0:
-		return "cr-ok"
+		return "ok"
 	}
 	return ""
 }

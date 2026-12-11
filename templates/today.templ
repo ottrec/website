@@ -14,7 +14,7 @@ import (
 // can be evaluated without the browser applied, plus a JSON island with the
 // whole week. static/today.ts hydrates from the island and renders the same
 // markup (static/todayrender.ts mirrors the row components here) for every
-// view and filter. Keep the two in sync.
+// view and filter. Keep the two in sync; todayparity_test.go compares them.
 templ WebsiteTodayPage(params WebsiteTodayParams) {
 	{{ v := buildTodayView(params) }}
 	{{ css := []*asset.Asset{static.FacilityCSS, static.SearchCSS, static.TodayCSS} }}
@@ -330,7 +330,7 @@ templ todayRow(day int, r todayViewRow, advanced bool, src string) {
 	{{ primary, secondary := todayIndicators(r.Flags) }}
 	{{ fhref := todayFacilityHref(r.S.Slug) }}
 	{{ tone := todayRowTone(r.Flags) }}
-	<div class={ "cr", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
+	<div class={ "cr", templ.KV("cr-"+tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
 		<div class="cr-when">
 			<span class="cr-time">{ r.S.Time }</span>
 			if r.S.OldTime != "" {
@@ -383,7 +383,7 @@ templ todayRowCompact(day int, r todayViewRow, src string) {
 	{{ primary, secondary := todayIndicators(r.Flags) }}
 	{{ fhref := todayFacilityHref(r.S.Slug) }}
 	{{ tone := todayRowTone(r.Flags) }}
-	<div class={ "cr", "cr-compact", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
+	<div class={ "cr", "cr-compact", templ.KV("cr-"+tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0) } data-s={ strconv.Itoa(day) + "." + strconv.Itoa(r.Idx) }>
 		<span class="cr-time">{ r.S.Time }</span>
 		if r.S.OldTime != "" {
 			<s class="cr-old">{ r.S.OldTime }</s>

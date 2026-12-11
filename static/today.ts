@@ -442,33 +442,20 @@ interface FacEntry {
 	soonest: number
 }
 
-function chipIcons(f: number): string {
-	const ic = (cls: string, title: string) => `<span class="ci ${cls}" title="${esc(title)}"></span>`
+// chipIcons renders the session's indicators as icons (ci-* for each ind-*
+// class), except the muted ones, which the facility block shows as badges.
+function chipIcons(s: Session): string {
 	let h = ''
-	if (f & F.ADDED) h += ic('ci-ok', f & F.ADDED_UNCERTAIN ? 'This session may have been added based on posted special hours or schedule changes.' : 'This session was added based on posted special hours or schedule changes.')
-	if (f & F.TIME_CHANGED) h += ic('ci-ok', 'The time for this session was changed based on posted special hours or schedule changes.')
-	if (f & F.SEE_SCHEDULE) h += ic('ci-err', 'A separate holiday or special event schedule is posted for this facility and may affect this time.')
-	else if (f & F.HOLIDAY) h += ic('ci-err', 'This time may be affected by holiday or special event schedules.')
-	if (f & F.CANCELLED) h += ic('ci-err', 'This session is marked as cancelled in the posted schedule changes.')
-	else if (f & F.SCOPE_CANCELLED) h += ic('ci-err', 'This session may be affected by posted special hours or schedule changes.')
-	else if (f & F.CHANGES) h += ic('ci-warn', 'There are schedule changes posted for this facility.')
-	if (f & F.RESV_REQ) h += ic('ci-resv', 'This activity requires a reservation.')
-	else if (f & F.RESV_MAYBE) h += ic('ci-maybe', 'This activity may require a reservation.')
+	for (const ind of [...s.primary, ...s.secondary])
+		if (!ind.cls.startsWith('ind-muted')) h += `<span class="ci ${ind.cls.replace('ind-', 'ci-')}" title="${esc(ind.title)}"></span>`
 	return h
-}
-
-function chipTone(f: number): string {
-	if (f & (F.CANCELLED | F.SCOPE_CANCELLED | F.SEE_SCHEDULE | F.HOLIDAY)) return ' chip-err'
-	if (f & F.CHANGES) return ' chip-warn'
-	if (f & (F.ADDED | F.TIME_CHANGED)) return ' chip-ok'
-	return ''
 }
 
 function chipHTML(s: Session, showQual: boolean, omitAct: boolean, hideAct: boolean): string {
 	const f = s.flags
 	const nowOn = isNow(s)
-	const icons = chipIcons(f)
-	let cls = 'chip' + chipTone(f)
+	const icons = chipIcons(s)
+	let cls = 'chip' + (s.tone ? ' chip-' + s.tone : '')
 	if (isPast(s)) cls += ' chip-past'
 	if (omitAct) cls += ' chip-dense'
 	if (f & F.CANCELLED) cls += ' chip-cancel'

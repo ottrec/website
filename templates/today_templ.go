@@ -21,7 +21,7 @@ import (
 // can be evaluated without the browser applied, plus a JSON island with the
 // whole week. static/today.ts hydrates from the island and renders the same
 // markup (static/todayrender.ts mirrors the row components here) for every
-// view and filter. Keep the two in sync.
+// view and filter. Keep the two in sync; todayparity_test.go compares them.
 func WebsiteTodayPage(params WebsiteTodayParams) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -1602,7 +1602,7 @@ func todayRow(day int, r todayViewRow, advanced bool, src string) templ.Componen
 		primary, secondary := todayIndicators(r.Flags)
 		fhref := todayFacilityHref(r.S.Slug)
 		tone := todayRowTone(r.Flags)
-		var templ_7745c5c3_Var77 = []any{"cr", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0)}
+		var templ_7745c5c3_Var77 = []any{"cr", templ.KV("cr-"+tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var77...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1627,7 +1627,7 @@ func todayRow(day int, r todayViewRow, advanced bool, src string) templ.Componen
 		var templ_7745c5c3_Var79 string
 		templ_7745c5c3_Var79, templ_7745c5c3_Err = templ.ResolveAttributeValue(strconv.Itoa(day) + "." + strconv.Itoa(r.Idx))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `today.templ`, Line: 333, Col: 156}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `today.templ`, Line: 333, Col: 162}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var79)
 		if templ_7745c5c3_Err != nil {
@@ -1868,7 +1868,7 @@ func todayRowCompact(day int, r todayViewRow, src string) templ.Component {
 		primary, secondary := todayIndicators(r.Flags)
 		fhref := todayFacilityHref(r.S.Slug)
 		tone := todayRowTone(r.Flags)
-		var templ_7745c5c3_Var90 = []any{"cr", "cr-compact", templ.KV(tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0)}
+		var templ_7745c5c3_Var90 = []any{"cr", "cr-compact", templ.KV("cr-"+tone, tone != ""), templ.KV("cr-cancel", r.Flags&todayFCancelled != 0)}
 		templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_Var90...)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -1893,7 +1893,7 @@ func todayRowCompact(day int, r todayViewRow, src string) templ.Component {
 		var templ_7745c5c3_Var92 string
 		templ_7745c5c3_Var92, templ_7745c5c3_Err = templ.ResolveAttributeValue(strconv.Itoa(day) + "." + strconv.Itoa(r.Idx))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `today.templ`, Line: 386, Col: 170}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `today.templ`, Line: 386, Col: 176}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var92)
 		if templ_7745c5c3_Err != nil {

@@ -186,8 +186,8 @@ func buildMapPage(data ottrecidx.DataRef) mapPage {
 	return mapPage{Data: d, List: list}
 }
 
-// mapActivitiesLabel is the facility list's activity count (the same text as
-// activitiesLabel in map.ts).
+// mapActivitiesLabel is the facility list's activity count. map.ts keeps the
+// rendered text to restore it after showing the matching count.
 func mapActivitiesLabel(n int) string {
 	switch n {
 	case 0:

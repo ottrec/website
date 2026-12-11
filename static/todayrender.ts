@@ -1,12 +1,13 @@
 'use strict'
 import {icon} from './icons'
 import starFilled from './icons/star-filled.svg'
-import {F, F_RED, httpURL, type Day, type Session} from './todaydata'
+import {F, httpURL, type Day, type Indicator, type Session} from './todaydata'
 
 // HTML builders for the /today feed. The chronological row, hour group, tray,
 // and empty state markup mirrors templates/today.templ (todayRow,
 // todayChronoDay, todayTrayChips) so the client's first render matches the
-// server-rendered page. Keep them in sync.
+// server-rendered page. Keep them in sync (templates/todayparity_test.go
+// compares the two).
 
 /** esc escapes text for HTML text and attribute values. */
 export function esc(s: string): string {
@@ -16,57 +17,6 @@ export function esc(s: string): string {
 /** facilityHref is a facility's schedule page. */
 export function facilityHref(slug: string): string {
 	return '/schedules/facility/' + slug
-}
-
-export interface Indicator {
-	cls: string
-	label: string
-	title: string
-	external: boolean // links to the official page instead of the details
-}
-
-/**
- * indicators returns a session's primary (after the activity) and secondary
- * (end of row) status pills, following the independent indicator blocks and
- * their precedence (templates/todayview.go todayIndicators).
- */
-export function indicators(f: number): {primary: Indicator[]; secondary: Indicator[]} {
-	const primary: Indicator[] = [], secondary: Indicator[] = []
-	const ind = (cls: string, label: string, title: string, external = false): Indicator => ({cls, label, title, external})
-	if (f & F.ADDED) {
-		primary.push(f & F.ADDED_UNCERTAIN
-			? ind('ind-ok', 'May have been added', 'This session may have been added based on posted special hours or schedule changes.')
-			: ind('ind-ok', 'Added', 'This session was added based on posted special hours or schedule changes.'))
-	}
-	if (f & F.TIME_CHANGED)
-		primary.push(ind('ind-ok', 'Time changed', 'The time for this session was changed based on posted special hours or schedule changes.'))
-	if (f & F.SEE_SCHEDULE)
-		primary.push(ind('ind-err', 'Separate holiday schedule', 'A separate holiday or special event schedule is posted for this facility and may affect this time.', true))
-	else if (f & F.HOLIDAY)
-		primary.push(ind('ind-err', 'Holiday / event schedule?', 'This time may be affected by holiday or special event schedules.', true))
-	if (f & F.CANCELLED)
-		primary.push(ind('ind-err', 'Cancelled', 'This session is marked as cancelled in the posted schedule changes.'))
-	else if (f & F.SCOPE_CANCELLED)
-		primary.push(ind('ind-err', 'May be affected by changes', 'This session may be affected by posted special hours or schedule changes.'))
-	else if (f & F.CHANGES)
-		primary.push(ind('ind-warn', 'Schedule changes', 'There are schedule changes posted for this facility.'))
-	else if (f & F.NOTICE)
-		secondary.push(ind('ind-muted ind-info', 'Facility notice', 'A notice is posted for this facility.'))
-	if (f & F.INCOMPLETE)
-		secondary.push(ind('ind-muted', 'May be incomplete', 'Some data for this facility could not be processed, so the times listed here may be incomplete.'))
-	if (f & F.RESV_REQ)
-		secondary.push(ind('ind-resv', 'Reservation required', 'This activity requires a reservation.'))
-	else if (f & F.RESV_MAYBE)
-		secondary.push(ind('ind-maybe', 'May require reservation', 'This activity may require a reservation.'))
-	return {primary, secondary}
-}
-
-/** rowTone returns the chronological row status class (todayRowTone). */
-export function rowTone(f: number): string {
-	if (f & F_RED) return 'cr-err'
-	if (f & F.CHANGES) return 'cr-warn'
-	if (f & (F.ADDED | F.TIME_CHANGED)) return 'cr-ok'
-	return ''
 }
 
 function pillHTML(ind: Indicator, fhref: string, src: string): string {
@@ -91,12 +41,11 @@ export interface RowOptions {
 /** rowHTML renders a chronological session row (todayRow). */
 export function rowHTML(s: Session, o: RowOptions): string {
 	const f = s.flags
-	const {primary, secondary} = indicators(f)
+	const {primary, secondary} = s
 	const fhref = facilityHref(s.fac.slug)
 	const src = httpURL(s.fac.src)
-	const tone = rowTone(f)
 	let cls = 'cr'
-	if (tone) cls += ' ' + tone
+	if (s.tone) cls += ' cr-' + s.tone
 	if (f & F.CANCELLED) cls += ' cr-cancel'
 	if (o.past) cls += ' cr-past'
 	// focusable to open the details with Enter; the server-rendered rows don't

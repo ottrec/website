@@ -903,6 +903,7 @@ interface ListItem {
 	li: HTMLLIElement
 	dist: HTMLElement
 	count: HTMLElement
+	label: string // the server-rendered activity count (mapActivitiesLabel in map.go)
 }
 
 const listItems = new Map<number, ListItem>() // facility index -> item
@@ -928,7 +929,7 @@ for (const li of listEl.querySelectorAll<HTMLLIElement>('li.fac-item')) {
 	const dist = document.createElement('span')
 	dist.className = 'fac-dist'
 	count.before(dist)
-	listItems.set(i, {li, dist, count})
+	listItems.set(i, {li, dist, count, label: count.textContent || ''})
 }
 
 const listEmptyEl = document.createElement('li')
@@ -944,11 +945,6 @@ function listGroupHead(label: string, cls = ''): HTMLLIElement {
 	rule.className = 'fac-group-rule'
 	li.append(h, rule)
 	return li
-}
-
-// activitiesLabel matches mapActivitiesLabel in map.go.
-function activitiesLabel(n: number): string {
-	return n === 0 ? 'No activities' : n === 1 ? '1 activity' : n + ' activities'
 }
 
 function formatDistance(m: number): string {
@@ -995,7 +991,7 @@ function renderList() {
 		}
 		const total = counts.total[i]!
 		const matching = activityFiltered && total > 0
-		item.count.textContent = matching ? counts.matching[i] + ' matching' : activitiesLabel(total)
+		item.count.textContent = matching ? counts.matching[i] + ' matching' : item.label
 		item.count.classList.toggle('matching', matching)
 		frag.append(item.li)
 	})
