@@ -379,23 +379,25 @@ func (ref TimeRef) GetScheduleDayIndex() int { return ref.deref().ScheduleDay }
 func (ref TimeRef) GetLabel() string { return ref.deref().Label }
 
 // GetWeekday returns the weekday parsed from the day header during scraping,
-// where Sunday = 0. If parsing failed for the weekday or time range, ok is
-// false.
+// where Sunday = 0. If parsing failed for the weekday, ok is false (regardless
+// of whether the time range was parsed, see [TimeRef.GetRange]).
 //
 // Note that if a day header has a date without an explicit weekday (which
 // hasn't happened as of 2026-12-11, and would probably be a mistake if it did),
 // it will return false since day headers don't typically include the year (and
 // have never as of 2026-12-11), and determining it would need the assumed year
 // (and this isn't one of the refutil heuristic getters anyways, so doing it
-// here would be out of place).
+// here would be out of place). Use [TimeRef.SingleDate] if you want to figure
+// out the effective date for a time taking into account the context.
 func (ref TimeRef) GetWeekday() (time.Weekday, bool) {
 	v := ref.deref().Weekday
 	return v, v != -1
 }
 
 // GetRange returns the clock range parsed from the time range label during
-// scraping, in minutes from 00:00. If parsing failed for the weekday or time
-// range, ok is false.
+// scraping, in minutes from 00:00. If parsing failed for the time range, ok is
+// false (regardless of whether the weekday was parsed, see
+// [TimeRef.GetWeekday]).
 func (ref TimeRef) GetRange() (schema.ClockRange, bool) {
 	v := ref.deref().Range
 	return v, v.Start != 0 || v.End != 0

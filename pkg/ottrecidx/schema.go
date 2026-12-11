@@ -171,9 +171,24 @@ type timeInterner struct {
 }
 
 func (c *timeInterner) newTime(scheduleDay int, tm *schema.TimeRange) *xTime {
-	wkday, rng, ok := tm.AsXParsed()
-	if !ok {
-		wkday, rng = -1, schema.ClockRange{}
+	// the weekday is parsed from the day header and the range from the time
+	// label, so handle them separately (i.e., not [schema.TimeRange.AsXParsed])
+	// so we keep one even if the other isn't present (see [TimeRef.GetWeekday])
+	// (this is extremely rare) (doing it this way lets us still do
+	// time/weekday-only filtering/grouping even if the time range as a whole is
+	// incomplete due to the lack of a weekday or a parseable time range) (and
+	// this is more correct at any rate since the intention of ottrecidx is to
+	// basically be an optimized version of the protobuf, which stores these
+	// fields individually)
+	wkday, rng := time.Weekday(-1), schema.ClockRange{}
+	if tm.HasXWkday() {
+		wkday = time.Weekday(tm.GetXWkday())
+	}
+	if tm.HasXStart() && tm.HasXEnd() {
+		rng = schema.ClockRange{
+			Start: schema.ClockTime(tm.GetXStart()),
+			End:   schema.ClockTime(tm.GetXEnd()),
+		}
 	}
 
 	c.n++

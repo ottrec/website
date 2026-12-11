@@ -294,3 +294,101 @@ func TestSingleDayDate(t *testing.T) {
 		})
 	}
 }
+
+func TestTimeWeekdayRange(t *testing.T) {
+	tm := func(label string, wkday time.Weekday, start, end int32) *schema.TimeRange {
+		var b schema.TimeRange_builder
+		b.Label = label
+		if wkday >= 0 {
+			b.XWkday = new(schema.Weekday(wkday))
+		}
+		if start >= 0 {
+			b.XStart = new(start)
+			b.XEnd = new(end)
+		}
+		return b.Build()
+	}
+
+	// a weekday column and a dated column without a weekday in the header
+	var sch schema.Schedule_builder
+	sch.Caption = "Test Facility - test - December 21 to 27"
+	sch.XDate = "December 21 to 27"
+	sch.XFrom = new(int32(12_21_0))
+	sch.XTo = new(int32(12_27_0))
+	sch.Days = []string{"Monday", "December 25"}
+	sch.XDaydates = []int32{2, 12_25_0}
+
+	var act schema.Schedule_Activity_builder
+	act.Label = "test"
+	act.Days = []*schema.Schedule_ActivityDay{
+		schema.Schedule_ActivityDay_builder{Times: []*schema.TimeRange{
+			tm("9 - 10 am", time.Monday, 9*60, 10*60),
+			tm("9 = 10 am", time.Monday, -1, -1), // the weekday is from the header
+		}}.Build(),
+		schema.Schedule_ActivityDay_builder{Times: []*schema.TimeRange{
+			tm("1 - 2 pm", -1, 13*60, 14*60), // the range is from the label
+			tm("1 = 2 pm", -1, -1, -1),
+		}}.Build(),
+	}
+	sch.Activities = []*schema.Schedule_Activity{act.Build()}
+
+	var grp schema.ScheduleGroup_builder
+	grp.Label = "test"
+	grp.Schedules = []*schema.Schedule{sch.Build()}
+
+	var src schema.Source_builder
+	src.XDate = timestamppb.New(time.Date(2026, time.December, 15, 0, 0, 0, 0, TZ))
+
+	var fac schema.Facility_builder
+	fac.Name = "Test Facility"
+	fac.Source = src.Build()
+	fac.ScheduleGroups = []*schema.ScheduleGroup{grp.Build()}
+
+	var data schema.Data_builder
+	data.Facilities = []*schema.Facility{fac.Build()}
+	pb, err := proto.Marshal(data.Build())
+	if err != nil {
+		panic(err)
+	}
+
+	idx, err := new(Indexer).Load(pb)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exp := []struct {
+		label string
+		wkday time.Weekday // -1 if not parsed
+		rng   schema.ClockRange
+		rngOK bool
+		date  schema.Date // 0 if not a single date
+	}{
+		{"9 - 10 am", time.Monday, schema.ClockRange{Start: 9 * 60, End: 10 * 60}, true, 0},
+		{"9 = 10 am", time.Monday, schema.ClockRange{}, false, 0},
+		{"1 - 2 pm", -1, schema.ClockRange{Start: 13 * 60, End: 14 * 60}, true, 2026_12_25_6},
+		{"1 = 2 pm", -1, schema.ClockRange{}, false, 2026_12_25_6},
+	}
+	var i int
+	for ref := range idx.Data().Times() {
+		if i >= len(exp) {
+			t.Fatalf("more than %d times", len(exp))
+		}
+		x := exp[i]
+		i++
+		if l := ref.GetLabel(); l != x.label {
+			t.Fatalf("time %d: label = %q, want %q", i, l, x.label)
+		}
+		if w, ok := ref.GetWeekday(); ok != (x.wkday >= 0) || (ok && w != x.wkday) {
+			t.Errorf("%q: weekday = %v (ok=%v), want %v", x.label, w, ok, x.wkday)
+		}
+		if r, ok := ref.GetRange(); ok != x.rngOK || r != x.rng {
+			t.Errorf("%q: range = %v (ok=%v), want %v (ok=%v)", x.label, r, ok, x.rng, x.rngOK)
+		}
+		if d, ok := ref.SingleDate(); ok != (x.date != 0) || (ok && d != x.date) {
+			t.Errorf("%q: single date = %d (ok=%v), want %d", x.label, d, ok, x.date)
+		}
+	}
+	if i != len(exp) {
+		t.Fatalf("%d times, want %d", i, len(exp))
+	}
+}
