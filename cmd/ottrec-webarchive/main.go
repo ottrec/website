@@ -277,6 +277,7 @@ type server struct {
 	urls    memo[string, map[string]string] // rev -> url -> filename
 	hist    memo[string, []change]          // page -> versions at which it changed
 	scans   memo[string, struct{}]          // tip -> the changelog covers it
+	links   memo[string, linkEntry]         // blob -> what cachelinks can name in it
 
 	changes changelog   // what changed in each commit, by entry
 	digests digestCache // blob -> what it says, for classifying changes
@@ -354,6 +355,10 @@ const mainID = "block-mainpagecontent"
 // seekbar visits every version, and each one's tree and entry list is ~150KB.
 const memoCommits = 64
 
+// memoLinks is how many pages are kept indexed for resolving cachelinks. An
+// index is the text of the page's section labels, captions and table cells.
+const memoLinks = 64
+
 func newServer(ctx context.Context, repo, rev string) (*server, error) {
 	s := &server{
 		repo:   repo,
@@ -362,6 +367,7 @@ func newServer(ctx context.Context, repo, rev string) (*server, error) {
 		static: static.Handler(static.Webarchive),
 	}
 	s.trees.max, s.entries.max, s.urls.max = memoCommits, memoCommits, memoCommits
+	s.links.max = memoLinks
 	s.scans.max = 4
 	if _, err := s.reload(ctx); err != nil {
 		return nil, err
@@ -563,6 +569,13 @@ func (s *view) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/" {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, "/__cache", http.StatusFound)
+		return
+	}
+
+	// cachelinks have the root to themselves: anything shaped like one is one,
+	// rather than a bare path on the default host
+	if code, ok := cachelinkPath(r.URL); ok {
+		s.serveCachelink(w, r, code)
 		return
 	}
 
@@ -897,6 +910,12 @@ func rawName(u *url.URL, stamp string, resp *http.Response) string {
 }
 
 func (s *view) serveError(w http.ResponseWriter, r *http.Request, cur int, dated bool, u *url.URL, ref pageRef, status int, msg string, extra ...string) {
+	s.serveErrorActs(w, r, cur, dated, u, ref, status, msg, strings.Join(extra, ""), "")
+}
+
+// serveErrorActs is serveError with buttons of its own (as html) ahead of the
+// one for the cache index.
+func (s *view) serveErrorActs(w http.ResponseWriter, r *http.Request, cur int, dated bool, u *url.URL, ref pageRef, status int, msg, extra, acts string) {
 	if status == http.StatusServiceUnavailable {
 		// rendering the full page needs git too, which is the thing we're out of
 		httpError(w, msg, status)
@@ -907,8 +926,8 @@ func (s *view) serveError(w http.ResponseWriter, r *http.Request, cur int, dated
 		`<style>` + pageCSS + `</style>` +
 		`<div id="__ce" class="__cx"><h1>` + htmlpkg.EscapeString(cmp.Or(http.StatusText(status), "Error")) + `</h1>` +
 		`<p class="__ce-msg">` + htmlpkg.EscapeString(msg) + `</p>` +
-		strings.Join(extra, "") +
-		`<p class="__ce-act"><a class="__cx-btn" href="` + htmlpkg.EscapeString(s.pageURL(cur, dated, nil)) + `" rel="nofollow">Cache index</a></p>` +
+		extra +
+		`<p class="__ce-act">` + acts + `<a class="__cx-btn" href="` + htmlpkg.EscapeString(s.pageURL(cur, dated, nil)) + `" rel="nofollow">Cache index</a></p>` +
 		`</div></body></html>`)
 	h := w.Header()
 	body = s.inject(r.Context(), h, body, r, cur, dated, u, ref, "")
@@ -956,8 +975,9 @@ func (s *view) serveIndex(w http.ResponseWriter, r *http.Request, cur int, dated
 		`<label for="__cit-h">HTML pages (%d)</label><label for="__cit-o">API / other (%d)</label><label for="__cit-a">All (%d)</label></div>`,
 		nHTML, len(entries)-nHTML, len(entries))
 	// filtering needs scripts, so it stays hidden until they run
-	b.WriteString(`<label class="__cx-search" id="__cif" hidden>` + icon("search") +
-		`<input type="search" placeholder="Filter by title or URL…" aria-label="Filter entries" autocomplete="off"></label>`)
+	b.WriteString(`<label class="__cx-search" id="__cif" hidden>`)
+	b.WriteString(icon("search"))
+	b.WriteString(`<input type="search" placeholder="Filter by title or URL…" aria-label="Filter entries" autocomplete="off"></label>`)
 	b.WriteString(`</div></div><div class="__ci-list">`)
 	for _, e := range entries {
 		class := "__ci-row __ci-o"
@@ -1134,6 +1154,10 @@ func sanitize(body []byte, host, prefix string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// before anything is stripped: cachelinks count the elements of the page as
+	// it was scraped
+	walkLinks(doc, setLinkID)
 
 	var strip []*html.Node
 	for n := range doc.Descendants() {
@@ -1682,8 +1706,9 @@ func (s *view) overlay(nonce string, cur int, changes []change, dated bool, u *u
 // scripts; with them, it also closes on an outside click or escape.
 var legend = sync.OnceValue(func() string {
 	var b strings.Builder
-	b.WriteString(`<details id="__cplg"><summary class="__cpib" title="Timeline bar colors" aria-label="Timeline bar colors">` +
-		icon("help") + `</summary><div id="__cplgp"><p id="__cplgt">Timeline bar colors</p><ul>`)
+	b.WriteString(`<details id="__cplg"><summary class="__cpib" title="Timeline bar colors" aria-label="Timeline bar colors">`)
+	b.WriteString(icon("help"))
+	b.WriteString(`</summary><div id="__cplgp"><p id="__cplgt">Timeline bar colors</p><ul>`)
 	for _, t := range []struct {
 		tier       int
 		label, how string
@@ -1808,6 +1833,13 @@ const overlayCSS = `
 html{--cp-h:calc(6.05rem + 8px);--cp-w:15.75rem;color-scheme:light dark;
  scroll-padding-top:calc(var(--cp-h) + .5rem)}
 body{padding-top:var(--cp-h);padding-left:var(--cp-w)}
+/* what a cachelink names: the ids starting with "!", which sanitize sets */
+:is(td,th)[id^="!"]:target,tr[id^="!"]:target>:is(td,th),[data-toggle="collapse"][id^="!"]:target{
+ background:var(--bg-active);color:var(--fg-active)}
+:is(td,th)[id^="!"]:target,[data-toggle="collapse"][id^="!"]:target{
+ outline:2px solid var(--border-active);outline-offset:-2px}
+tr[id^="!"]:target>:is(td,th){box-shadow:inset 0 2px var(--border-active),inset 0 -2px var(--border-active)}
+table[id^="!"]:target{outline:2px solid var(--primary);outline-offset:2px}
 #__cp{position:fixed;left:0;right:0;top:0;z-index:2147483647;
  background:var(--card);border-bottom:1px solid var(--border);
  font:12px/1.4 var(--font-sans);-webkit-font-smoothing:antialiased;
@@ -2140,7 +2172,11 @@ const pageCSS = `
 #__ce .__ce-sub{margin:1.1rem 0 .3rem;font-size:13px;color:var(--muted-foreground);text-align:left}
 #__ce .__ce-list{margin:0;padding-left:1.2rem;text-align:left;font:12px/1.6 var(--font-mono)}
 #__ce .__ce-more{color:var(--muted-foreground)}
-#__ce .__ce-act{margin:1.25rem 0 0}
+#__ce .__ce-act{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:1.25rem 0 0}
+#__ce .__ce-dl{display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem;margin:1rem 0 0;
+ font-size:13px;text-align:left}
+#__ce .__ce-dl dt{color:var(--muted-foreground)}
+#__ce .__ce-dl dd{margin:0}
 @media (max-width:640px){#__ce{margin:1.5rem 1rem}}
 `
 
@@ -2473,9 +2509,11 @@ const overlayJS = `
   if(!a||a.target||a.hasAttribute('download'))return
   const url=new URL(a.getAttribute('href'),location.href)
   if(url.origin!==location.origin)return
-  // an in-page jump is the browser's to make; the entry it leaves behind still
-  // needs its position, since the pending write would land on the new one
-  if(url.hash&&url.pathname===location.pathname&&url.search===location.search){
+  // a jump to a fragment is the browser's to make, in this page or in another
+  // one (a fetched page's url has lost the fragment, and :target only follows
+  // the browser's own navigation); the entry it leaves behind still needs its
+  // position, since the pending write would land on the new one
+  if(url.hash){
    savePos()
    return
   }
