@@ -13,7 +13,7 @@ require (
 	github.com/lmittmann/tint v1.2.0
 	github.com/ncruces/go-sqlite3 v0.35.2
 	github.com/ottrec/data-enrichment v0.0.0-20261209174810-9953cb61cf08
-	github.com/ottrec/scraper v0.0.0-20260831075444-50bc8a5a388d
+	github.com/ottrec/scraper v0.0.0-20261216092016-fd5b9189344e
 	github.com/pgaskin/go-gfsubsets v0.0.1
 	github.com/pgaskin/go-hbsubset v0.0.1
 	github.com/pgaskin/go-lightningcss v0.0.0-20260725193047-fa0205d3b2f5
@@ -23,10 +23,10 @@ require (
 	github.com/spf13/pflag v1.0.10
 	github.com/yuin/goldmark v1.8.4
 	golang.org/x/image v0.44.0
-	golang.org/x/net v0.59.0
-	golang.org/x/text v0.43.0
-	golang.org/x/time v0.15.0
-	google.golang.org/protobuf v1.36.11
+	golang.org/x/net v0.65.0
+	golang.org/x/text v0.45.0
+	golang.org/x/time v0.16.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
@@ -47,8 +47,8 @@ require (
 	github.com/natefinch/atomic v1.0.1 // indirect
 	github.com/ncruces/go-sqlite3-wasm/v3 v3.2.35303 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
-	golang.org/x/mod v0.41.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
-	golang.org/x/tools v0.51.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 )

@@ -288,8 +288,26 @@ func (ref FacilityRef) GetNotificationsHTML() string { return ref.deref().Notifi
 // GetSpecialHoursHTML returns the raw HTML for facility special hours.
 func (ref FacilityRef) GetSpecialHoursHTML() string { return ref.deref().SpecialHoursHTML }
 
-// GetErrors returns scrape errors for the facility (e.g., failed time parsing).
+// GetErrors returns scrape errors for the facility (e.g., failed time parsing),
+// stripping the cachelink tail if present.
 func (ref FacilityRef) GetErrors() iter.Seq[string] { return slices.Values(ref.deref().Errors) }
+
+// GetErrorTails returns the scrape errors, and the corresponding cachelink tail
+// if present.
+func (ref FacilityRef) GetErrorTails() iter.Seq2[string, string] {
+	return func(yield func(string, string) bool) {
+		x := ref.deref()
+		for i, msg := range x.Errors {
+			var tail string
+			if x.ErrorTails != nil {
+				tail = x.ErrorTails[i]
+			}
+			if !yield(msg, tail) {
+				return
+			}
+		}
+	}
+}
 
 // GetLabel returns the schedule group label.
 func (ref ScheduleGroupRef) GetLabel() string { return ref.deref().Label }

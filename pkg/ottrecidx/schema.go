@@ -3,6 +3,7 @@ package ottrecidx
 import (
 	"time"
 
+	"github.com/ottrec/scraper/cachelink"
 	"github.com/ottrec/scraper/schema"
 )
 
@@ -26,7 +27,8 @@ type xFacility struct {
 	Latitude          float32 // geocoded (lng+lat zero if not present)
 	NotificationsHTML string
 	SpecialHoursHTML  string
-	Errors            []string
+	Errors            []string // without the cachelink suffix
+	ErrorTails        []string // cachelink tail of each error, nil if none
 }
 
 type xScheduleGroup struct {
@@ -93,7 +95,7 @@ func newFacility(a *arena, sa *stringInterner, fac *schema.Facility) *xFacility 
 	}
 	x.NotificationsHTML = sa.InternFast(fac.GetNotificationsHtml())
 	x.SpecialHoursHTML = sa.InternFast(fac.GetSpecialHoursHtml())
-	x.Errors = mapSlice(a, fac.GetXErrors(), sa.InternFast)
+	x.Errors, x.ErrorTails = cutErrorTails(a, sa, fac.GetXErrors())
 	return x
 }
 
@@ -220,6 +222,24 @@ func (c *timeInterner) newTime(scheduleDay int, tm *schema.TimeRange) *xTime {
 	c.c[x.Label] = s
 
 	return x
+}
+
+func cutErrorTails(a *arena, sa *stringInterner, errs []string) (msgs, tails []string) {
+	if errs == nil {
+		return nil, nil
+	}
+	msgs = a.MakeSlice[string](len(errs), len(errs))
+	for i, s := range errs {
+		msg, tail, ok := cachelink.CutSuffix(s)
+		msgs[i] = sa.InternFast(msg)
+		if ok {
+			if tails == nil {
+				tails = a.MakeSlice[string](len(errs), len(errs))
+			}
+			tails[i] = sa.Intern(tail)
+		}
+	}
+	return msgs, tails
 }
 
 func makeReservationLink(sa *stringInterner, lnk *schema.ReservationLink) ReservationLink {
