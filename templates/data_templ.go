@@ -35,10 +35,6 @@ func dataHeader(active string, updated time.Time) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var1 == nil {
-			templ_7745c5c3_Var1 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<header class=\"site-header\"><div class=\"site-header-inner\"><a class=\"site-brand\" href=\"/\">data.ottrec.ca</a><nav class=\"site-nav\" aria-label=\"Primary\">")
 		if templ_7745c5c3_Err != nil {
@@ -66,7 +62,7 @@ func dataHeader(active string, updated time.Time) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var2 string
-			templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.ResolveAttributeValue(localRFC3339(updated))
+			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(localRFC3339(updated)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 27, Col: 64}
 			}
@@ -79,7 +75,7 @@ func dataHeader(active string, updated time.Time) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue("Data updated " + localFormat(updated, "2006-01-02 15:04"))
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression("Data updated " + localFormat(updated, "2006-01-02 15:04")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 27, Col: 133}
 			}
@@ -134,10 +130,6 @@ func dataFooter() templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var5 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var5 == nil {
-			templ_7745c5c3_Var5 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<footer class=\"site-footer\"><div class=\"site-footer-inner\"><p>© 2025–2026 <a href=\"https://pgaskin.net\">Patrick Gaskin</a>.</p><nav aria-label=\"Footer\"><ul><li><a href=\"https://ottrec.ca/\">ottrec.ca</a></li><li><a href=\"/#license\">License</a></li><li><a href=\"https://github.com/ottrec/scraper\">GitHub</a></li><li><a href=\"https://github.com/ottrec/scraper/issues/new\">Report an issue</a></li></ul></nav></div></footer>")
 		if templ_7745c5c3_Err != nil {
@@ -169,10 +161,6 @@ func DataErrorPage(title, message string) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var6 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var6 == nil {
-			templ_7745c5c3_Var6 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Var7 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -253,10 +241,6 @@ func DataHome(params DataParams, maxVersions int) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var10 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var10 == nil {
-			templ_7745c5c3_Var10 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Var11 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -274,7 +258,7 @@ func DataHome(params DataParams, maxVersions int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, " <section class=\"shelf data-hero\" id=\"about\"><div class=\"page\"><div class=\"data-hero-top\"><div class=\"data-hero-text\"><h1>City of Ottawa Drop-In Recreation Dataset</h1><p>This page provides a dataset of the City of Ottawa drop-in recreation schedules, updated daily.</p></div><a class=\"btn data-hero-link\" href=\"https://ottrec.ca/\">See ottrec.ca if you're looking for schedule information</a></div></div></section><main class=\"page data-main\"><section aria-labelledby=\"downloads-title\"><div class=\"section-head\"><h2 class=\"section-title\" id=\"downloads-title\">Download latest version</h2><a class=\"section-link data-link\" href=\"/history\">Older versions &amp; URL builder →</a></div><div class=\"data-grid\"><section class=\"card data-dl-card\" id=\"simplified\" aria-labelledby=\"simplified-title\"><div class=\"data-dl-head\"><h3 id=\"simplified-title\">Simplified dataset</h3><span class=\"badge badge-info data-badge\">Recommended</span></div><p>This format contains drop-in recreation facilities and activity times, with fully-parsed dates/times, cleaned titles, and inferred reservation requirements. It is available as JSON or CSV, along with a fully-documented stable schema.</p><div class=\"data-dl-rows\"><div class=\"data-dl-row\"><a class=\"btn btn-primary dl-btn\" href=\"/export/latest.json\" download=\"ottrec_simplified_latest.json\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<section class=\"shelf data-hero\" id=\"about\"><div class=\"page\"><div class=\"data-hero-top\"><div class=\"data-hero-text\"><h1>City of Ottawa Drop-In Recreation Dataset</h1><p>This page provides a dataset of the City of Ottawa drop-in recreation schedules, updated daily.</p></div><a class=\"btn data-hero-link\" href=\"https://ottrec.ca/\">See ottrec.ca if you're looking for schedule information</a></div></div></section><main class=\"page data-main\"><section aria-labelledby=\"downloads-title\"><div class=\"section-head\"><h2 class=\"section-title\" id=\"downloads-title\">Download latest version</h2><a class=\"section-link data-link\" href=\"/history\">Older versions &amp; URL builder →</a></div><div class=\"data-grid\"><section class=\"card data-dl-card\" id=\"simplified\" aria-labelledby=\"simplified-title\"><div class=\"data-dl-head\"><h3 id=\"simplified-title\">Simplified dataset</h3><span class=\"badge badge-info data-badge\">Recommended</span></div><p>This format contains drop-in recreation facilities and activity times, with fully-parsed dates/times, cleaned titles, and inferred reservation requirements. It is available as JSON or CSV, along with a fully-documented stable schema.</p><div class=\"data-dl-rows\"><div class=\"data-dl-row\"><a class=\"btn btn-primary dl-btn\" href=\"/export/latest.json\" download=\"ottrec_simplified_latest.json\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -282,7 +266,7 @@ func DataHome(params DataParams, maxVersions int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "latest.json</a> <a class=\"btn dl-btn\" href=\"/export/schema.json\" download=\"ottrec_simplified.schema.json\">schema.json</a></div><div class=\"data-dl-row\"><a class=\"btn btn-primary dl-btn\" href=\"/export/latest.csv.zip\" download=\"ottrec_simplified_latest.csv.zip\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, " latest.json</a> <a class=\"btn dl-btn\" href=\"/export/schema.json\" download=\"ottrec_simplified.schema.json\">schema.json</a></div><div class=\"data-dl-row\"><a class=\"btn btn-primary dl-btn\" href=\"/export/latest.csv.zip\" download=\"ottrec_simplified_latest.csv.zip\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -290,7 +274,7 @@ func DataHome(params DataParams, maxVersions int) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "latest.csv.zip</a> <a class=\"btn dl-btn\" href=\"/export/schema.csv\" download=\"ottrec_simplified.schema.csv\">schema.csv</a></div></div><p id=\"preview\">Use this unless you need low-level scraped fields or full control over parsing.</p><div class=\"data-dl-foot\"><a href=\"/docs\">Documentation →</a></div></section><section class=\"card data-dl-card\" id=\"raw\" aria-labelledby=\"raw-title\"><div class=\"data-dl-head\"><h3 id=\"raw-title\">Raw dataset (v1)</h3><span class=\"data-dl-kind\">Protobuf</span></div><p>This format is designed to match the structure of the website as closely as possible with minimal processing and no assumptions. This make it more complex to use correctly, but preserves all information from the website.</p><ul class=\"data-raw-list\"><li><a class=\"btn dl-chip\" href=\"/v1/latest/pb\" download=\"ottrec_raw_latest.pb\">pb</a> <span>Binary protobuf.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/proto\" download=\"ottrec_raw_latest.proto\">proto</a> <span>Protobuf schema.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/json\" download=\"ottrec_raw_latest.json\">json</a> <span>JSON protobuf. Intended for ad-hoc queries. Not stable.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/textpb\" download=\"ottrec_raw_latest.textpb\">textpb</a> <span>Text protobuf. Intended for manual inspection.</span></li></ul><div class=\"data-dl-foot\"><a href=\"/docs\">Documentation →</a> &nbsp; <a href=\"/preview?raw=1\">Preview →</a></div></section></div></section><section class=\"data-schema\" id=\"schema\" aria-labelledby=\"schema-title\"><div class=\"data-schema-head\"><h2 class=\"section-title\" id=\"schema-title\">Simplified dataset schema</h2><div class=\"schema-format\" role=\"radiogroup\" aria-labelledby=\"schema-format-label\"><span class=\"schema-format-label\" id=\"schema-format-label\">Format:</span><div class=\"seg-radio\"><label><input type=\"radio\" name=\"schema-format\" value=\"\" checked>All formats</label> <label><input type=\"radio\" name=\"schema-format\" value=\"json\">JSON</label> <label><input type=\"radio\" name=\"schema-format\" value=\"csv\">CSV</label></div></div></div><div class=\"schema-wrap\"><table class=\"schema\"><tbody>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, " latest.csv.zip</a> <a class=\"btn dl-btn\" href=\"/export/schema.csv\" download=\"ottrec_simplified.schema.csv\">schema.csv</a></div></div><p id=\"preview\">Use this unless you need low-level scraped fields or full control over parsing.</p><div class=\"data-dl-foot\"><a href=\"/docs\">Documentation →</a></div></section><section class=\"card data-dl-card\" id=\"raw\" aria-labelledby=\"raw-title\"><div class=\"data-dl-head\"><h3 id=\"raw-title\">Raw dataset (v1)</h3><span class=\"data-dl-kind\">Protobuf</span></div><p>This format is designed to match the structure of the website as closely as possible with minimal processing and no assumptions. This make it more complex to use correctly, but preserves all information from the website.</p><ul class=\"data-raw-list\"><li><a class=\"btn dl-chip\" href=\"/v1/latest/pb\" download=\"ottrec_raw_latest.pb\">pb</a> <span>Binary protobuf.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/proto\" download=\"ottrec_raw_latest.proto\">proto</a> <span>Protobuf schema.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/json\" download=\"ottrec_raw_latest.json\">json</a> <span>JSON protobuf. Intended for ad-hoc queries. Not stable.</span></li><li><a class=\"btn dl-chip\" href=\"/v1/latest/textpb\" download=\"ottrec_raw_latest.textpb\">textpb</a> <span>Text protobuf. Intended for manual inspection.</span></li></ul><div class=\"data-dl-foot\"><a href=\"/docs\">Documentation →</a> &nbsp; <a href=\"/preview?raw=1\">Preview →</a></div></section></div></section><section class=\"data-schema\" id=\"schema\" aria-labelledby=\"schema-title\"><div class=\"data-schema-head\"><h2 class=\"section-title\" id=\"schema-title\">Simplified dataset schema</h2><div class=\"schema-format\" role=\"radiogroup\" aria-labelledby=\"schema-format-label\"><span class=\"schema-format-label\" id=\"schema-format-label\">Format:</span><div class=\"seg-radio\"><label><input type=\"radio\" name=\"schema-format\" value=\"\" checked>All formats</label> <label><input type=\"radio\" name=\"schema-format\" value=\"json\">JSON</label> <label><input type=\"radio\" name=\"schema-format\" value=\"csv\">CSV</label></div></div></div><div class=\"schema-wrap\"><table class=\"schema\"><tbody>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -420,10 +404,6 @@ func dataSchemaName(f dataSchemaField) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var16 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var16 == nil {
-			templ_7745c5c3_Var16 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<span data-format=\"\">")
 		if templ_7745c5c3_Err != nil {
@@ -490,21 +470,17 @@ func dataCopyURL(url string) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var20 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var20 == nil {
-			templ_7745c5c3_Var20 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "<div class=\"code-box\"><a class=\"code-box-text\" href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var21 templ.SafeURL
-		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL(url))
+		var templ_7745c5c3_Var21 string
+		templ_7745c5c3_Var21, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(url)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 256, Col: 52}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -526,7 +502,7 @@ func dataCopyURL(url string) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var23 string
-		templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.ResolveAttributeValue(url)
+		templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression(url).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 257, Col: 56}
 		}
@@ -558,10 +534,6 @@ func DataDocs(params DataParams) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var24 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var24 == nil {
-			templ_7745c5c3_Var24 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Var25 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -649,12 +621,12 @@ func DataDocs(params DataParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, " <script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<script src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var28 string
-			templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.ScrollSpyJS))
+			templ_7745c5c3_Var28, templ_7745c5c3_Err = templruntime.NewAttributeExpression(static.Path(static.ScrollSpyJS)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 424, Col: 47}
 			}
@@ -667,7 +639,7 @@ func DataDocs(params DataParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var29 string
-			templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.DataJS))
+			templ_7745c5c3_Var29, templ_7745c5c3_Err = templruntime.NewAttributeExpression(static.Path(static.DataJS)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 425, Col: 42}
 			}
@@ -717,9 +689,6 @@ func dataSpecExample(spec, desc, example string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		templ_7745c5c3_Var30 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var30 == nil {
-			templ_7745c5c3_Var30 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<div class=\"api-item\"><dt>")
 		if templ_7745c5c3_Err != nil {
@@ -746,12 +715,12 @@ func dataSpecExample(spec, desc, example string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var32 templ.SafeURL
-		templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/export/" + example + ".json"))
+		var templ_7745c5c3_Var32 string
+		templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/export/" + example + ".json")).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 438, Col: 80}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -792,10 +761,6 @@ func DataHistory(params DataHistoryParams) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var34 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var34 == nil {
-			templ_7745c5c3_Var34 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		latestDate := localFormat(params.Latest.Updated, "2006-01-02")
 		templ_7745c5c3_Var35 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -815,7 +780,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var36 string
-			templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.ResolveAttributeValue(strings.TrimSuffix(params.Base, "/"))
+			templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strings.TrimSuffix(params.Base, "/")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 463, Col: 129}
 			}
@@ -828,7 +793,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var37 string
-			templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.ResolveAttributeValue(params.Latest.ID)
+			templ_7745c5c3_Var37, templ_7745c5c3_Err = templruntime.NewAttributeExpression(params.Latest.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 463, Col: 165}
 			}
@@ -841,7 +806,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var38 string
-			templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.ResolveAttributeValue(latestDate)
+			templ_7745c5c3_Var38, templ_7745c5c3_Err = templruntime.NewAttributeExpression(latestDate).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 463, Col: 197}
 			}
@@ -968,7 +933,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var44 string
-			templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.ResolveAttributeValue(latestDate)
+			templ_7745c5c3_Var44, templ_7745c5c3_Err = templruntime.NewAttributeExpression(latestDate).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 499, Col: 83}
 			}
@@ -981,7 +946,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var45 string
-			templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.ResolveAttributeValue(latestDate[:7])
+			templ_7745c5c3_Var45, templ_7745c5c3_Err = templruntime.NewAttributeExpression(latestDate[:7]).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 503, Col: 89}
 			}
@@ -994,7 +959,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var46 string
-			templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.ResolveAttributeValue(params.Latest.ID)
+			templ_7745c5c3_Var46, templ_7745c5c3_Err = templruntime.NewAttributeExpression(params.Latest.ID).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 512, Col: 74}
 			}
@@ -1010,7 +975,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "Simplified JSON</a> <a class=\"btn btn-primary dl-btn\" rel=\"nofollow\" data-template=\"/export/{}.csv.zip\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, " Simplified JSON</a> <a class=\"btn btn-primary dl-btn\" rel=\"nofollow\" data-template=\"/export/{}.csv.zip\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1018,7 +983,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "Simplified CSV.zip</a> <a class=\"btn dl-btn\" rel=\"nofollow\" data-template=\"/v1/{}/pb\">Raw Protobuf (.pb)</a> <a class=\"btn dl-btn\" rel=\"nofollow\" data-template=\"/v1/{}/json\">Raw JSON</a></div><div class=\"code-box\"><code class=\"code-box-text\" id=\"builder-curl\"></code> <button type=\"button\" class=\"copy-btn\" data-copy-from=\"builder-curl\">Copy curl</button></div></div></section><section class=\"card data-panel\" id=\"snapshots\" aria-labelledby=\"snapshots-title\"><div class=\"data-panel-head\"><h2 id=\"snapshots-title\">Recent versions <span class=\"data-panel-count tabular-nums\" id=\"snapshots-count\">(last ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, " Simplified CSV.zip</a> <a class=\"btn dl-btn\" rel=\"nofollow\" data-template=\"/v1/{}/pb\">Raw Protobuf (.pb)</a> <a class=\"btn dl-btn\" rel=\"nofollow\" data-template=\"/v1/{}/json\">Raw JSON</a></div><div class=\"code-box\"><code class=\"code-box-text\" id=\"builder-curl\"></code> <button type=\"button\" class=\"copy-btn\" data-copy-from=\"builder-curl\">Copy curl</button></div></div></section><section class=\"card data-panel\" id=\"snapshots\" aria-labelledby=\"snapshots-title\"><div class=\"data-panel-head\"><h2 id=\"snapshots-title\">Recent versions <span class=\"data-panel-count tabular-nums\" id=\"snapshots-count\">(last ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1051,7 +1016,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var48 string
-				templ_7745c5c3_Var48, templ_7745c5c3_Err = templ.ResolveAttributeValue(strings.ToLower(label + " " + localFormat(ver.Updated, "2006-01-02") + " " + ver.ID))
+				templ_7745c5c3_Var48, templ_7745c5c3_Err = templruntime.NewAttributeExpression(strings.ToLower(label + " " + localFormat(ver.Updated, "2006-01-02") + " " + ver.ID)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 554, Col: 110}
 				}
@@ -1064,7 +1029,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var49 string
-				templ_7745c5c3_Var49, templ_7745c5c3_Err = templ.ResolveAttributeValue("ID: " + ver.ID)
+				templ_7745c5c3_Var49, templ_7745c5c3_Err = templruntime.NewAttributeExpression("ID: " + ver.ID).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 555, Col: 53}
 				}
@@ -1126,7 +1091,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var53 string
-				templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.ResolveAttributeValue(ver.ID)
+				templ_7745c5c3_Var53, templ_7745c5c3_Err = templruntime.NewAttributeExpression(ver.ID).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 562, Col: 70}
 				}
@@ -1143,12 +1108,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var54 templ.SafeURL
-				templ_7745c5c3_Var54, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/export/" + ver.ID + ".json"))
+				var templ_7745c5c3_Var54 string
+				templ_7745c5c3_Var54, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/export/" + ver.ID + ".json")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 568, Col: 100}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var54))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var54)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1157,7 +1122,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var55 string
-				templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.ResolveAttributeValue(base1 + "_simplified.json")
+				templ_7745c5c3_Var55, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base1 + "_simplified.json").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 568, Col: 140}
 				}
@@ -1169,12 +1134,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var56 templ.SafeURL
-				templ_7745c5c3_Var56, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/export/" + ver.ID + ".csv.zip"))
+				var templ_7745c5c3_Var56 string
+				templ_7745c5c3_Var56, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/export/" + ver.ID + ".csv.zip")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 569, Col: 103}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var56))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var56)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1183,7 +1148,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var57 string
-				templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.ResolveAttributeValue(base1 + "_simplified.csv.zip")
+				templ_7745c5c3_Var57, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base1 + "_simplified.csv.zip").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 569, Col: 146}
 				}
@@ -1200,12 +1165,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var58 templ.SafeURL
-				templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/v1/" + ver.ID + "/proto"))
+				var templ_7745c5c3_Var58 string
+				templ_7745c5c3_Var58, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/v1/" + ver.ID + "/proto")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 575, Col: 97}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var58)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1214,7 +1179,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var59 string
-				templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.ResolveAttributeValue(base2 + ".proto")
+				templ_7745c5c3_Var59, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base2 + ".proto").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 575, Col: 127}
 				}
@@ -1226,12 +1191,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var60 templ.SafeURL
-				templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/v1/" + ver.ID + "/pb"))
+				var templ_7745c5c3_Var60 string
+				templ_7745c5c3_Var60, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/v1/" + ver.ID + "/pb")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 576, Col: 94}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var60)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1240,7 +1205,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var61 string
-				templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.ResolveAttributeValue(base2 + ".pb")
+				templ_7745c5c3_Var61, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base2 + ".pb").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 576, Col: 121}
 				}
@@ -1252,12 +1217,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var62 templ.SafeURL
-				templ_7745c5c3_Var62, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/v1/" + ver.ID + "/textpb"))
+				var templ_7745c5c3_Var62 string
+				templ_7745c5c3_Var62, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/v1/" + ver.ID + "/textpb")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 577, Col: 98}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var62))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var62)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1266,7 +1231,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var63 string
-				templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.ResolveAttributeValue(base2 + ".textpb")
+				templ_7745c5c3_Var63, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base2 + ".textpb").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 577, Col: 129}
 				}
@@ -1278,12 +1243,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var64 templ.SafeURL
-				templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinURLErrs(templ.SafeURL("/v1/" + ver.ID + "/json"))
+				var templ_7745c5c3_Var64 string
+				templ_7745c5c3_Var64, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL("/v1/" + ver.ID + "/json")).ResolveURL(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 578, Col: 96}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var64)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1292,7 +1257,7 @@ func DataHistory(params DataHistoryParams) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var65 string
-				templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.ResolveAttributeValue(base2 + ".json")
+				templ_7745c5c3_Var65, templ_7745c5c3_Err = templruntime.NewAttributeExpression(base2 + ".json").Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 578, Col: 125}
 				}
@@ -1326,12 +1291,12 @@ func DataHistory(params DataHistoryParams) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, " <script src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<script src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var67 string
-			templ_7745c5c3_Var67, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.DataJS))
+			templ_7745c5c3_Var67, templ_7745c5c3_Err = templruntime.NewAttributeExpression(static.Path(static.DataJS)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `data.templ`, Line: 595, Col: 42}
 			}

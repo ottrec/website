@@ -31,10 +31,6 @@ func regionsMapBody(data ottrecidx.DataRef) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var1 == nil {
-			templ_7745c5c3_Var1 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"region-map\" id=\"region-map\"><noscript><div class=\"region-noscript\"><p>The map needs JavaScript. The regions and sectors are described below.</p></div></noscript></div><p class=\"region-legend\"><span class=\"region-key region-key-shade\">Region</span> <span class=\"region-key region-key-line\">Sector boundary</span> <span class=\"region-key region-key-dot\">Facility</span></p>")
 		if templ_7745c5c3_Err != nil {
@@ -62,10 +58,6 @@ func regionsMapFoot(data ottrecidx.DataRef) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var2 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var2 == nil {
-			templ_7745c5c3_Var2 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templ.JSONScript("regions-data", buildRegionsData(data)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
@@ -80,7 +72,7 @@ func regionsMapFoot(data ottrecidx.DataRef) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var3 string
-		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.ResolveAttributeValue(static.Path(static.RegionsJS))
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(static.Path(static.RegionsJS)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `regions.templ`, Line: 31, Col: 44}
 		}
@@ -115,10 +107,6 @@ func regionsWeightBody(data ottrecidx.DataRef) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var4 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var4 == nil {
-			templ_7745c5c3_Var4 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<table class=\"region-table region-weight-table\"><thead><tr><th>Region</th><th class=\"num\">Weight</th><th>Reassigned facilities</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
@@ -231,10 +219,6 @@ func regionsTableBody(data ottrecidx.DataRef) templ.Component {
 			}()
 		}
 		ctx = templ.InitializeContext(ctx)
-		templ_7745c5c3_Var10 := templ.GetChildren(ctx)
-		if templ_7745c5c3_Var10 == nil {
-			templ_7745c5c3_Var10 = templ.NopComponent
-		}
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<table class=\"region-table\"><thead><tr><th>Name</th><th>Entity Type</th><th class=\"num\">Latitude</th><th class=\"num\">Longitude</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
